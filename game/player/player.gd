@@ -2,9 +2,21 @@ class_name Player
 extends CharacterBody2D
 ## Hero placeholder: a circle that moves in 8 directions (T-001); health and death (T-003);
 ## auto attacks through the child SpellCaster (T-004).
+## T-005: experience through the child Experience, level growth (prototype.md §2, §3):
+## +6 health per level, special rewards at levels 3, 4 and 5.
 
 signal health_changed(current: int, maximum: int)
 signal died
+## A new level is applied. rewards — special rewards of this level for the «Received: …» plaque,
+## each {"key": translation key, "args": Array for the key's %-placeholders}.
+signal leveled_up(level: int, rewards: Array[Dictionary])
+
+## prototype.md §2: subclass on level 3, ability score improvement on 4, power jump on 5.
+const SUBCLASS_LEVEL: int = 3
+const ASI_LEVEL: int = 4
+const POWER_LEVEL: int = 5
+## Subclass Ruin: its damage types (prototype.md §2: «+2 к урону огнём и молнией»).
+const RUIN_DAMAGE_TYPES: PackedStringArray = ["fire", "lightning"]
 
 ## Movement speed, px/s. Starting value (T-001), to be verified in the prototype.
 @export var move_speed: float = 220.0
@@ -14,13 +26,30 @@ signal died
 @export var outline_color: Color = Color(1.0, 1.0, 1.0)
 ## Hit points at level 1 (prototype.md §3: 6 + CON 2 = 8).
 @export var max_health: int = 8
+## Health per new level, current and maximum (prototype.md §3: d6 average 4 + CON 2 = 6).
+@export var health_per_level: int = 6
+## Radius in which experience crystals fly to the hero, px (prototype.md §3: 80, стартовое).
+@export var pickup_radius: float = 80.0
+## Intelligence score at level 1 (prototype.md §3: INT modifier +3 → score 16).
+@export var intelligence: int = 16
+## Intelligence added on ASI_LEVEL (prototype.md §2: +2 INT).
+@export var asi_intelligence: int = 2
+## Ruin flat bonus to fire and lightning damage (prototype.md §2: +2).
+@export var ruin_damage_bonus: int = 2
 
 var health: int = 0
+var level: int = 1
+## Subclass id, "" before SUBCLASS_LEVEL (prototype.md §2: ruin).
+var subclass: String = ""
+## Marked on POWER_LEVEL; the spell itself comes in T-007.
+var fireball_learned: bool = false
 
 @onready var spell_caster: SpellCaster = $SpellCaster
+@onready var experience: Experience = $Experience
 
 
 func _ready() -> void:
+	experience.level_reached.connect(apply_level)
 	reset_health()
 
 
@@ -67,3 +96,49 @@ func reset_health() -> void:
 
 func is_dead() -> bool:
 	return health <= 0
+
+
+## Adds experience (a collected crystal). New levels are applied through Experience.level_reached.
+func add_xp(amount: int) -> void:
+	if is_dead():
+		return
+	experience.add(amount)
+
+
+## Applies one new level: health +health_per_level (current and maximum), cantrip scaling,
+## special rewards (prototype.md §2). Emits leveled_up with the rewards.
+func apply_level(new_level: int) -> void:
+	level = new_level
+	max_health += health_per_level
+	health += health_per_level
+	health_changed.emit(health, max_health)
+	spell_caster.hero_level = new_level
+	var rewards: Array[Dictionary] = []
+	if new_level == SUBCLASS_LEVEL:
+		subclass = "ruin"
+		for damage_type: String in RUIN_DAMAGE_TYPES:
+			spell_caster.add_type_bonus(damage_type, ruin_damage_bonus)
+		rewards.append({"key": "UI_REWARD_RUIN", "args": [ruin_damage_bonus]})
+	if new_level == ASI_LEVEL:
+		intelligence += asi_intelligence
+		rewards.append({"key": "UI_REWARD_ASI", "args": [asi_intelligence, spell_save_dc()]})
+	if new_level == POWER_LEVEL:
+		fireball_learned = true
+		rewards.append({"key": "UI_REWARD_CANTRIPS", "args": []})
+		rewards.append({"key": "UI_REWARD_FIREBALL", "args": []})
+	leveled_up.emit(new_level, rewards)
+
+
+## Proficiency bonus by level (D&D: +2 on 1–4, +3 on 5–8, +4 on 9–12; prototype.md §3).
+static func proficiency_for(hero_level: int) -> int:
+	return 2 + floori((hero_level - 1) / 4.0)
+
+
+## Ability modifier: 16 → +3, 18 → +4.
+static func ability_modifier(score: int) -> int:
+	return floori((score - 10) / 2.0)
+
+
+## Spell save DC = 8 + proficiency + INT modifier (prototype.md §3: 13 on 1, 14 on 4, 15 on 5).
+func spell_save_dc() -> int:
+	return 8 + proficiency_for(level) + ability_modifier(intelligence)

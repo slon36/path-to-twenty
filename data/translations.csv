@@ -21,3 +21,31 @@ UI_GAME_OVER,You fell,Вы пали
 UI_TIME_SURVIVED,Survived: %s,Продержались: %s
 UI_PLAY_AGAIN,Play again,Ещё раз
 UI_HINT_PLAY_AGAIN,R / Enter — play again,R / Enter — ещё раз
+SPELL_FIRE_BOLT_DESC,Hurls a mote of fire at the nearest enemy.,Бросает сгусток огня в ближайшего врага.
+SPELL_RAY_OF_FROST_DESC,A freezing beam that slows the enemy it hits.,"Ледяной луч, замедляет врага, в которого попал."
+SPELL_SHOCKING_GRASP_DESC,Lightning strikes every enemy close to you.,Молния бьёт всех врагов рядом с вами.
+SPELL_MAGIC_MISSILE_DESC,Three homing darts that never miss.,"Три самонаводящиеся стрелы, никогда не промахиваются."
+SPELL_SCORCHING_RAY_DESC,Three rays of fire that set enemies Burning.,Три огненных луча поджигают врагов.
+SPELL_THUNDERWAVE_DESC,A wave of thunder hits and pushes back enemies around you.,Волна грома бьёт и отбрасывает врагов вокруг вас.
+SPELL_MISTY_STEP_DESC,Teleport a short distance in the direction you move.,"Телепорт на короткое расстояние туда, куда вы идёте."
+SPELL_FIREBALL_DESC,A huge burst of flame burns a whole crowd.,Огромный взрыв пламени сжигает целую толпу.
+UI_LEVEL,Lv. %d,Ур. %d
+UI_LEVEL_UP_TITLE,Level %d! Choose one,Уровень %d! Выберите одно
+UI_LEVEL_UP_HINT,Click a card or press 1 / 2 / 3,Нажмите на карточку или 1 / 2 / 3
+UI_CARD_NEW_SPELL,New spell,Новое заклинание
+UI_CARD_UPGRADE,Upgrade %d/%d,Улучшение %d/%d
+UI_UPGRADE_DICE,+1 damage die,+1 кубик урона
+UI_UPGRADE_COOLDOWN,Cooldown −%d%%,Перезарядка −%d%%
+UI_UPGRADE_RADIUS,Radius +%d%%,Радиус +%d%%
+UI_CARD_DAMAGE,Damage %s (avg %s),Урон %s (в среднем %s)
+UI_CARD_DAMAGE_CHANGE,Damage %s → %s (avg %s → %s),Урон %s → %s (в среднем %s → %s)
+UI_CARD_COOLDOWN,Cooldown %s s,Перезарядка %s с
+UI_CARD_COOLDOWN_CHANGE,Cooldown %s s → %s s,Перезарядка %s с → %s с
+UI_CARD_RADIUS,Radius %s px,Радиус %s пикс.
+UI_CARD_RADIUS_CHANGE,Radius %s px → %s px,Радиус %s → %s пикс.
+UI_DECIMAL_SEPARATOR,.,","
+UI_REWARD_RECEIVED,Received: %s,Получено: %s
+UI_REWARD_RUIN,subclass Ruin (+%d fire and lightning damage),подкласс Разрушение (+%d к урону огнём и молнией)
+UI_REWARD_ASI,"Intelligence +%d, spell save DC %d","Интеллект +%d, Сл заклинаний %d"
+UI_REWARD_CANTRIPS,cantrips deal two dice,заговоры бьют двумя кубиками
+UI_REWARD_FIREBALL,Fireball learned,Огненный шар изучен

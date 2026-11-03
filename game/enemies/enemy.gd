@@ -3,6 +3,7 @@ extends CharacterBody2D
 ## Enemy placeholder (T-003): reads its row from data/enemies.csv, runs straight to the hero,
 ## deals contact damage at most once per CONTACT_INTERVAL (own timer). Drawn as a circle.
 ## T-004: takes spell damage (damaged → damage numbers), can be Slowed. In group "enemies".
+## T-005: xp from the xp column; the main scene drops an experience crystal on died.
 
 signal died(enemy: Enemy)
 signal damaged(enemy: Enemy, amount: int, is_crit: bool)
@@ -24,6 +25,8 @@ const CONTACT_INTERVAL: float = 1.0
 @export var contact_margin: float = 4.0
 
 var enemy_id: String = ""
+## Experience of the crystal this enemy drops on death (column xp, T-005).
+var xp: int = 0
 var max_health: float = 1.0
 var health: float = 1.0
 ## px/s, column speed.
@@ -87,6 +90,7 @@ func setup(id: String, run_minutes: float) -> bool:
 	max_health = health_at(float(row["hp_base"]), float(row["hp_growth_per_min"]), run_minutes)
 	health = max_health
 	speed = float(row["speed"])
+	xp = int(row["xp"])
 	var damage: Vector2i = parse_damage(row["damage"])
 	damage_min = damage.x
 	damage_max = damage.y

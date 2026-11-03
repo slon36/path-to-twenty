@@ -7,6 +7,7 @@
 [ext_resource type="PackedScene" path="res://game/ui/hud.tscn" id="5_hud"]
 
 [node name="Main" type="Node2D"]
+process_mode = 3
 script = ExtResource("1_main")
 
 [node name="Background" type="CanvasLayer" parent="."]
@@ -22,17 +23,25 @@ mouse_filter = 2
 color = Color(0.09, 0.1, 0.13, 1)
 
 [node name="Grid" type="Node2D" parent="."]
+process_mode = 1
 script = ExtResource("2_grid")
 
 [node name="Spawner" type="Node2D" parent="."]
+process_mode = 1
 script = ExtResource("4_spawner")
 
+[node name="Pickups" type="Node2D" parent="."]
+process_mode = 1
+
 [node name="Attacks" type="Node2D" parent="."]
+process_mode = 1
 
 [node name="Player" parent="." instance=ExtResource("3_player")]
+process_mode = 1
 
 [node name="Camera" type="Camera2D" parent="Player"]
 
 [node name="Effects" type="Node2D" parent="."]
+process_mode = 1
 
 [node name="Hud" parent="." instance=ExtResource("5_hud")]

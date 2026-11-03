@@ -1,6 +1,7 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=3 format=3]
 
 [ext_resource type="Script" path="res://game/ui/hud.gd" id="1_hud"]
+[ext_resource type="PackedScene" path="res://game/ui/level_up_panel.tscn" id="2_level_up"]
 
 [node name="Hud" type="CanvasLayer"]
 script = ExtResource("1_hud")
@@ -50,6 +51,34 @@ grow_horizontal = 0
 auto_translate_mode = 2
 theme_override_font_sizes/font_size = 44
 horizontal_alignment = 2
+
+[node name="XpBar" type="ProgressBar" parent="."]
+unique_name_in_owner = true
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 14.0
+grow_horizontal = 2
+mouse_filter = 2
+max_value = 1.0
+step = 0.0
+show_percentage = false
+
+[node name="LevelLabel" type="Label" parent="."]
+unique_name_in_owner = true
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -532.0
+offset_top = 88.0
+offset_right = -32.0
+offset_bottom = 140.0
+grow_horizontal = 0
+auto_translate_mode = 2
+theme_override_font_sizes/font_size = 36
+horizontal_alignment = 2
+
+[node name="LevelUpPanel" parent="." instance=ExtResource("2_level_up")]
+unique_name_in_owner = true
 
 [node name="GameOver" type="Control" parent="."]
 unique_name_in_owner = true
