@@ -1,0 +1,15 @@
+# Godot cache and imported data
+.godot/
+# Exported builds
+build/
+export/
+*.pck
+*.zip
+*.dmg
+*.exe
+*.x86_64
+*.apk
+# Test reports (gdUnit4)
+reports/
+# OS
+.DS_Store
