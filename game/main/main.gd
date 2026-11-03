@@ -389,8 +389,12 @@ func _exit_tree() -> void:
 	if get_tree().paused:
 		get_tree().paused = false
 	if bot_mode and is_instance_valid(_boss) and not _victory:
-		print("BOT boss alive at end hp %.0f/%.0f windows %d totems standing %d" % [
+		var totem_health: PackedStringArray = []
+		for totem: BoneTotem in _boss.totems():
+			totem_health.append("%.0f" % totem.health)
+		print("BOT boss alive at end hp %.0f/%.0f windows %d totems standing %d hp [%s] distance %.0f" % [
 			_boss.health, _boss.max_health, _boss.windows_opened, _boss.totems_standing(),
+			", ".join(totem_health), _boss.global_position.distance_to(_player.global_position),
 		])
 	if bot_mode:
 		print("BOT end at %.1f s level %d xp collected %d dropped %d alive %s" % [
