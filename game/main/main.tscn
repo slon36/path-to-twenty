@@ -37,6 +37,9 @@ process_mode = 1
 [node name="Attacks" type="Node2D" parent="."]
 process_mode = 1
 
+[node name="EnemyAttacks" type="Node2D" parent="."]
+process_mode = 1
+
 [node name="Player" parent="." instance=ExtResource("3_player")]
 process_mode = 1
 

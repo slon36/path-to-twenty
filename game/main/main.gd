@@ -13,6 +13,10 @@ extends Node2D
 ## synergy damage numbers are orange.
 ## Bot (T-005 step 9): user arguments `-- --bot [--seed=N]` — the hero stands still and always
 ## takes the first card; level times and the death time are printed with the prefix "BOT".
+## T-008: enemy arrows go to EnemyAttacks; an elite shows the plaque UI_ELITE_INCOMING for 2 s.
+## Measuring flags (conventions.md §9): --immortal — the hero loses no health; --collect-all —
+## a dead enemy's experience counts at once, without a crystal. Without them nothing changes.
+## The bot log also prints when the elite came and how long it lived.
 
 const LOCALES: PackedStringArray = ["en", "ru"]
 const DAMAGE_NUMBER_SCRIPT: GDScript = preload("res://game/spells/damage_number.gd")
@@ -38,6 +42,12 @@ var _game_over: bool = false
 var _restarting: bool = false
 ## Bot mode: stand still, take the first card, print the log.
 var bot_mode: bool = false
+## Measuring flag --immortal: the hero loses no health (T-008).
+var immortal: bool = false
+## Measuring flag --collect-all: experience of a dead enemy counts at once (T-008).
+var collect_all: bool = false
+## Run time the elite came, s, per enemy (bot log).
+var _elite_spawned_at: Dictionary[Enemy, float] = {}
 ## Levels waiting for their choice: {"level": int, "rewards": Array[Dictionary]}.
 var _pending_levels: Array[Dictionary] = []
 ## Cards on screen now.
@@ -49,6 +59,7 @@ var _xp_dropped: int = 0
 @onready var _player: Player = $Player
 @onready var _spawner: Spawner = $Spawner
 @onready var _attacks: Node2D = $Attacks
+@onready var _enemy_attacks: Node2D = $EnemyAttacks
 @onready var _pickups: Node2D = $Pickups
 @onready var _effects: Node2D = $Effects
 @onready var _hud: Hud = $Hud
@@ -58,11 +69,15 @@ var _xp_dropped: int = 0
 func _ready() -> void:
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	bot_mode = args.has("--bot")
+	immortal = args.has("--immortal")
+	collect_all = args.has("--collect-all")
+	_player.immortal = immortal
 	run_seed = seed_from_args(args, new_run_seed())
 	Dice.set_seed(run_seed)
 	_player.global_position = Vector2.ZERO
 	_grid.set_center(_player.global_position)
 	_spawner.target = _player
+	_spawner.attacks_parent = _enemy_attacks
 	_spawner.enemy_spawned.connect(_on_enemy_spawned)
 	_player.spell_caster.world = _attacks
 	_player.health_changed.connect(_hud.set_health)
@@ -79,7 +94,7 @@ func _ready() -> void:
 	_player.manual_caster.exploded.connect(_on_exploded)
 	_hud.cast_bar.bind(_player.manual_caster)
 	if bot_mode:
-		print("BOT start seed=%d" % run_seed)
+		print("BOT start seed=%d immortal=%s collect_all=%s" % [run_seed, str(immortal), str(collect_all)])
 
 
 func _process(_delta: float) -> void:
@@ -181,10 +196,14 @@ func show_damage_number(at: Vector2, amount: int, is_crit: bool, is_synergy: boo
 
 ## Drops an experience crystal with the enemy's xp at a point (T-005). Returns it (for tests).
 ## Added deferred: enemies die inside physics callbacks, where a new Area2D cannot be added.
+## With --collect-all (T-008) the experience is added at once and no crystal drops (null).
 func drop_xp_gem(at: Vector2, amount: int) -> XpGem:
 	if amount <= 0:
 		return null
 	_xp_dropped += amount
+	if collect_all:
+		_player.add_xp.call_deferred(amount)
+		return null
 	var gem: XpGem = XP_GEM_SCENE.instantiate() as XpGem
 	gem.amount = amount
 	gem.target = _player
@@ -245,10 +264,22 @@ func _on_card_chosen(index: int) -> void:
 func _on_enemy_spawned(enemy: Enemy) -> void:
 	enemy.damaged.connect(_on_enemy_damaged)
 	enemy.died.connect(_on_enemy_died)
+	if enemy.role == "elite":
+		_hud.show_elite_incoming()
+		_elite_spawned_at[enemy] = _spawner.run_time
+		if bot_mode:
+			print("BOT elite %s spawned at %.1f s hp %.0f" % [enemy.enemy_id, _spawner.run_time, enemy.max_health])
 
 
 func _on_enemy_died(enemy: Enemy) -> void:
 	drop_xp_gem(enemy.global_position, enemy.xp)
+	if _elite_spawned_at.has(enemy):
+		var spawned_at: float = _elite_spawned_at[enemy]
+		_elite_spawned_at.erase(enemy)
+		if bot_mode:
+			print("BOT elite %s died at %.1f s after %.1f s level %d" % [
+				enemy.enemy_id, _spawner.run_time, _spawner.run_time - spawned_at, _player.level,
+			])
 
 
 func _on_enemy_damaged(enemy: Enemy, amount: int, is_crit: bool, style: Enemy.HitStyle) -> void:

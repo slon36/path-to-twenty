@@ -5,11 +5,14 @@ extends CanvasLayer
 ## T-005: experience bar, «Lv. N» and the level-up panel (LevelUpPanel).
 ## T-006: manual spell buttons with slots (CastBar), cast die mode notice for 2 s (F2),
 ## white screen flash on a natural 20.
+## T-008: plaque «An ogre approaches!» (UI_ELITE_INCOMING) for elite_seconds when the elite comes.
 
 signal play_again_pressed
 
 ## Seconds the dice mode notice stays (T-006: 2 s).
 @export var dice_mode_seconds: float = 2.0
+## Seconds the elite plaque stays (T-008: 2 s).
+@export var elite_seconds: float = 2.0
 ## White flash of a natural 20: start alpha and fade time (prototype.md §8).
 @export var flash_alpha: float = 0.8
 @export var flash_seconds: float = 0.3
@@ -21,6 +24,7 @@ var _level: int = 1
 var _dice_mode: ManualCaster.DiceMode = ManualCaster.DiceMode.UP_ONLY
 var _dice_mode_left: float = 0.0
 var _flash_left: float = 0.0
+var _elite_left: float = 0.0
 
 @onready var _title_label: Label = %TitleLabel
 @onready var _hint_label: Label = %HintLabel
@@ -37,6 +41,7 @@ var _flash_left: float = 0.0
 @onready var cast_bar: CastBar = %CastBar
 @onready var _dice_mode_label: Label = %DiceModeLabel
 @onready var _flash: ColorRect = %Flash
+@onready var _elite_label: Label = %EliteLabel
 
 
 func _ready() -> void:
@@ -102,6 +107,7 @@ func show_dice_mode(mode: ManualCaster.DiceMode) -> void:
 	_dice_mode = mode
 	_dice_mode_left = dice_mode_seconds
 	_dice_mode_label.text = dice_mode_text()
+	_elite_label.text = tr("UI_ELITE_INCOMING")
 	_dice_mode_label.visible = true
 
 
@@ -111,6 +117,17 @@ func dice_mode_text() -> String:
 
 func is_dice_mode_shown() -> bool:
 	return _dice_mode_label.visible
+
+
+## Shows «An ogre approaches!» for elite_seconds (T-008).
+func show_elite_incoming() -> void:
+	_elite_left = elite_seconds
+	_elite_label.text = tr("UI_ELITE_INCOMING")
+	_elite_label.visible = true
+
+
+func is_elite_incoming_shown() -> bool:
+	return _elite_label.visible
 
 
 ## White screen flash (natural 20 on a cast, prototype.md §8).
@@ -130,6 +147,10 @@ func advance(delta: float) -> void:
 		_dice_mode_left -= delta
 		if _dice_mode_left <= 0.0:
 			_dice_mode_label.visible = false
+	if _elite_left > 0.0:
+		_elite_left -= delta
+		if _elite_left <= 0.0:
+			_elite_label.visible = false
 	if _flash_left > 0.0:
 		_flash_left -= delta
 		_flash.color.a = flash_alpha * clampf(_flash_left / flash_seconds, 0.0, 1.0)

@@ -6,6 +6,9 @@ extends CharacterBody2D
 ## T-005: xp from the xp column; the main scene drops an experience crystal on died.
 ## T-007: save_bonus from the save_bonus column (saving throws of Thunderwave and Fireball);
 ## Burning (Scorching Ray): 1 damage per second, a new hit refreshes the time, orange outline.
+## T-008: every role has its own look (LOOKS: colour, radius, shape; game-bible.md §8 — readable
+## in a crowd by silhouette and colour); the collision circle follows the radius. Roles with their
+## own behaviour extend this script: GoblinArcher (keeps distance, arrows), Ogre (charge).
 
 signal died(enemy: Enemy)
 ## style tells the damage number how to look (HitStyle.SYNERGY — orange, T-007).
@@ -13,6 +16,8 @@ signal damaged(enemy: Enemy, amount: int, is_crit: bool, style: HitStyle)
 
 ## NORMAL — a usual hit; SYNERGY — extra damage of a spell synergy (D-031), shown separately.
 enum HitStyle { NORMAL, SYNERGY }
+## Silhouette of a role: CIRCLE; OVAL — stretched along the moving direction (wolf).
+enum Shape { CIRCLE, OVAL }
 
 ## Group of all living enemies: spells look for targets here.
 const GROUP: StringName = &"enemies"
@@ -22,10 +27,30 @@ const CONTACT_INTERVAL: float = 1.0
 ## Float slack of timers that step by 1/60 s: 3 s of Burning must give its third tick.
 const TIME_EPSILON: float = 0.0001
 
-## Circle radius, px (T-003: крыса — радиус 12). Keep equal to the CollisionShape radius.
+## Placeholder colours of the roles (T-008 step 4).
+const RAT_COLOR: Color = Color(0.62, 0.62, 0.64)  # grey
+const WOLF_COLOR: Color = Color(0.8, 0.62, 0.42)  # light brown
+const ARCHER_COLOR: Color = Color(0.36, 0.78, 0.3)  # green
+const ZOMBIE_COLOR: Color = Color(0.2, 0.4, 0.22)  # dark green
+const OGRE_COLOR: Color = Color(0.62, 0.24, 0.16)  # red-brown
+## Look of each enemy id: circle radius, px (also the collision radius), colour, silhouette
+## (T-008 step 4: rat r12, wolf r14 oval, archer r12 + bow, zombie r16, ogre r32).
+const LOOKS: Dictionary[String, Dictionary] = {
+	"giant_rat": {"radius": 12.0, "color": RAT_COLOR, "shape": Shape.CIRCLE},
+	"wolf": {"radius": 14.0, "color": WOLF_COLOR, "shape": Shape.OVAL},
+	"goblin_archer": {"radius": 12.0, "color": ARCHER_COLOR, "shape": Shape.CIRCLE},
+	"zombie": {"radius": 16.0, "color": ZOMBIE_COLOR, "shape": Shape.CIRCLE},
+	"ogre": {"radius": 32.0, "color": OGRE_COLOR, "shape": Shape.CIRCLE},
+}
+## Oval (wolf): half-length and half-width as shares of the radius (looks only).
+const OVAL_LENGTH: float = 1.35
+const OVAL_WIDTH: float = 0.75
+
+## Circle radius, px (T-003: крыса — радиус 12). setup() takes it from LOOKS and sets the
+## CollisionShape to the same radius.
 @export var radius: float = 12.0
-## Placeholder colour (T-003: крыса — серая).
-@export var body_color: Color = Color(0.62, 0.62, 0.64)
+## Placeholder colour (T-003: крыса — серая); setup() takes it from LOOKS.
+@export var body_color: Color = RAT_COLOR
 @export var outline_color: Color = Color(0.25, 0.25, 0.28)
 ## Tint while Slowed (T-004), so the owner can see Ray of Frost working.
 @export var slowed_color: Color = Color(0.55, 0.8, 1.0)
@@ -36,6 +61,9 @@ const TIME_EPSILON: float = 0.0001
 @export var contact_margin: float = 4.0
 
 var enemy_id: String = ""
+## Column role: swarm, fast, ranged, tank, elite, boss.
+var role: String = ""
+var shape: Shape = Shape.CIRCLE
 ## Experience of the crystal this enemy drops on death (column xp, T-005).
 var xp: int = 0
 ## Saving throw bonus, column save_bonus (T-007): d20 + save_bonus ≥ the hero's DC — half damage.
@@ -71,17 +99,36 @@ func _physics_process(delta: float) -> void:
 	if is_dead() or not active or not is_instance_valid(target):
 		velocity = Vector2.ZERO
 		return
+	move(delta)
+	update_contact(delta, is_touching(target))
+	if shape == Shape.OVAL:
+		queue_redraw()  # the oval turns with the moving direction
+
+
+## One step of movement: straight to the hero. Roles with their own behaviour override it.
+func move(_delta: float) -> void:
 	velocity = (target.global_position - global_position).normalized() * current_speed()
 	move_and_slide()
-	update_contact(delta, is_touching(target))
 
 
 func _draw() -> void:
-	draw_circle(Vector2.ZERO, radius, slowed_color if is_slowed() else body_color)
-	if is_burning():
-		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 24, burning_outline_color, burning_outline_width, true)
-	else:
-		draw_arc(Vector2.ZERO, radius, 0.0, TAU, 24, outline_color, 2.0, true)
+	var fill: Color = slowed_color if is_slowed() else body_color
+	var line_color: Color = burning_outline_color if is_burning() else outline_color
+	var line_width: float = burning_outline_width if is_burning() else 2.0
+	if shape == Shape.OVAL:
+		draw_set_transform(Vector2.ZERO, facing_angle(), Vector2(OVAL_LENGTH, OVAL_WIDTH))
+	draw_circle(Vector2.ZERO, radius, fill)
+	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 24, line_color, line_width, true)
+	draw_set_transform(Vector2.ZERO)
+
+
+## Angle the enemy faces, radians: the moving direction, or towards the hero when standing.
+func facing_angle() -> float:
+	if not velocity.is_zero_approx():
+		return velocity.angle()
+	if is_instance_valid(target):
+		return (target.global_position - global_position).angle()
+	return 0.0
 
 
 ## Living enemies whose circle touches a circle around center (spell areas: Thunderwave,
@@ -122,6 +169,8 @@ func setup(id: String, run_minutes: float) -> bool:
 		push_error("Enemy: unknown enemy id '%s'" % id)
 		return false
 	enemy_id = id
+	role = row["role"]
+	apply_look(LOOKS.get(id, {}))
 	max_health = health_at(float(row["hp_base"]), float(row["hp_growth_per_min"]), run_minutes)
 	health = max_health
 	speed = float(row["speed"])
@@ -132,6 +181,20 @@ func setup(id: String, run_minutes: float) -> bool:
 	damage_max = damage.y
 	_contact_cooldown = 0.0
 	return true
+
+
+## Radius, colour and silhouette from a LOOKS entry; the collision circle gets the same radius
+## (a new shape per enemy: the scene's shape resource is shared by all instances).
+func apply_look(look: Dictionary) -> void:
+	radius = float(look.get("radius", radius))
+	body_color = look.get("color", body_color)
+	shape = look.get("shape", Shape.CIRCLE)
+	var collision: CollisionShape2D = get_node_or_null(^"CollisionShape") as CollisionShape2D
+	if collision != null:
+		var circle: CircleShape2D = CircleShape2D.new()
+		circle.radius = radius
+		collision.shape = circle
+	queue_redraw()
 
 
 ## True when the hero's circle touches this enemy's circle (with contact_margin).
