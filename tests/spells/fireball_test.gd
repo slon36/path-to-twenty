@@ -2,6 +2,7 @@ extends GdUnitTestSuite
 ## Fireball and the Thunderwave synergy (T-007): target point in the densest crowd (б),
 ## one damage roll for everyone, half on a DEX save, radius 150 px (в), Thunderwave uses
 ## Enemy.save_bonus (а), synergy only on Burning enemies, always, +2d6 (е).
+## T-008 (а): the synergy gets Ruin +2 (fire) and doubles its dice on a natural 20 of the cast.
 
 const PLAYER_SCENE: PackedScene = preload("res://game/player/player.tscn")
 const ENEMY_SCENE: PackedScene = preload("res://game/enemies/enemy.tscn")
@@ -235,6 +236,48 @@ func test_no_synergy_without_burning() -> void:
 	var hits: Array[Dictionary] = caster.thunderwave(10, UP, Vector2.ZERO)
 	assert_int(hits[0]["synergy"]).is_equal(0)
 	assert_array(styles).is_equal([Enemy.HitStyle.NORMAL])
+
+
+# T-008 (а): with Ruin (level 3) the synergy is 2d6+2 — the fire bonus of the hero.
+func test_synergy_gets_ruin_bonus() -> void:
+	var caster: ManualCaster = _player(3).manual_caster
+	assert_int(caster.spell_caster.type_bonus("fire")).is_equal(2)
+	assert_str(caster.synergy_dice("2d6").to_text()).is_equal("2d6+2")
+	for seed_value: int in 30:
+		var burning: Enemy = _rat(Vector2(40.0, 0.0))
+		burning.apply_burning(1, 3.0)
+		Dice.set_seed(seed_value)
+		Dice.roll(2, 8, 0)  # Thunderwave 2d8 (thunder: no Ruin bonus)
+		var expected: int = Dice.roll(2, 6, 2)
+		Dice.set_seed(seed_value)
+		var hits: Array[Dictionary] = caster.thunderwave(10, UP, Vector2.ZERO)
+		assert_int(hits[0]["synergy"]).is_equal(expected)
+		assert_int(hits[0]["synergy"]).is_between(4, 14)
+		_retire(burning)
+
+
+# T-008 (а): a natural 20 of the cast doubles the synergy dice too (4d6+2 with Ruin); the +2 is
+# not doubled. Without Ruin (level 1) it is 4d6.
+func test_synergy_doubles_dice_on_natural_20() -> void:
+	for level: int in [1, 3]:
+		var caster: ManualCaster = _player(level).manual_caster
+		var bonus: int = 2 if level >= 3 else 0
+		var seen_above_plain_max: bool = false
+		for seed_value: int in 40:
+			var burning: Enemy = _rat(Vector2(40.0, 0.0))
+			burning.apply_burning(1, 3.0)
+			Dice.set_seed(seed_value)
+			Dice.roll(4, 8, 0)  # Thunderwave 2d8 doubled on a natural 20
+			var expected: int = Dice.roll(4, 6, bonus)
+			Dice.set_seed(seed_value)
+			var hits: Array[Dictionary] = caster.thunderwave(20, UP, Vector2.ZERO)
+			assert_int(hits[0]["synergy"]).is_equal(expected)
+			assert_int(hits[0]["synergy"]).is_between(4 + bonus, 24 + bonus)
+			if hits[0]["synergy"] > 12 + bonus:
+				seen_above_plain_max = true
+			_retire(burning)
+		assert_bool(seen_above_plain_max).is_true()
+		caster.hero.queue_free()
 
 
 ## Takes a rat out of play without freeing it (auto_free frees it after the test).
