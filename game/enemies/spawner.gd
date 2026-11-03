@@ -9,6 +9,10 @@ extends Node2D
 ## Roles with their own behaviour have their own scene (SCENES); archers get attacks_parent.
 ## T-009 (DM Roll): spawn_rate_multiplier — enemies come that many times more often (Ambush 1.5);
 ## set_enemy_speed_multiplier — speed of alive and new enemies (Restless Dead 1.2).
+## T-010: the boss bone_warden comes once at its first_minute (5:30); from that moment the
+## streams stop (alive enemies stay), the run clock goes on (DM Roll keeps rolling). The boss's
+## totems and summoned rats come through its minion_summoned and are adopted here (alive list,
+## stop, enemy_spawned). skip_to — debug start later in the run (main: --start-at=SECONDS).
 
 signal enemy_spawned(enemy: Enemy)
 
@@ -17,6 +21,7 @@ const ENEMY_SCENE: PackedScene = preload("res://game/enemies/enemy.tscn")
 const SCENES: Dictionary[String, PackedScene] = {
 	"goblin_archer": preload("res://game/enemies/goblin_archer.tscn"),
 	"ogre": preload("res://game/enemies/ogre.tscn"),
+	"bone_warden": preload("res://game/enemies/bone_warden.tscn"),
 }
 const SPAWN_STREAM: String = "stream"
 const SPAWN_ONCE: String = "once"
@@ -33,8 +38,8 @@ const SPAWN_ONCE: String = "once"
 ## Alive enemies at most (prototype.md §6, conventions.md §8).
 @export var max_alive: int = 150
 ## Enemies this spawner uses; each starts at its first_minute from enemies.csv.
-## T-008: all four roles and the ogre; the boss bone_warden comes in T-010.
-@export var spawn_ids: PackedStringArray = ["giant_rat", "wolf", "goblin_archer", "zombie", "ogre"]
+## T-008: all four roles and the ogre; T-010: the boss bone_warden.
+@export var spawn_ids: PackedStringArray = ["giant_rat", "wolf", "goblin_archer", "zombie", "ogre", "bone_warden"]
 
 var target: Player = null
 ## Node for enemy arrows (Main/EnemyAttacks); handed to every archer.
@@ -46,6 +51,8 @@ var running: bool = true
 var spawn_rate_multiplier: float = 1.0
 ## Speed multiplier of a DM Roll event for alive and new enemies (T-009); 1 — none.
 var enemy_speed_multiplier: float = 1.0
+## True from the moment the boss came: stream enemies stop coming (T-010).
+var streams_stopped: bool = false
 
 var _timers: Dictionary[String, float] = {}
 ## Stream of other roles: run time of the next enemy, s.
@@ -75,6 +82,8 @@ func advance(delta: float) -> void:
 			if not _spawned_once.get(id, false):
 				_spawned_once[id] = true
 				spawn(id, true)
+		elif streams_stopped:
+			continue
 		elif row["role"] == "swarm":
 			var timer: float = _timers.get(id, 0.0) + delta
 			var interval: float = interval_for(id, run_time)
@@ -158,8 +167,46 @@ func spawn(id: String, ignore_cap: bool = false) -> Enemy:
 	enemy.died.connect(_on_enemy_died)
 	add_child(enemy)
 	_alive.append(enemy)
+	var boss: BoneWarden = enemy as BoneWarden
+	if boss != null:
+		streams_stopped = true
+		boss.run_minutes = run_time / 60.0
+		boss.minion_summoned.connect(adopt)
 	enemy_spawned.emit(enemy)
+	if boss != null:
+		boss.raise_totems()
 	return enemy
+
+
+## Adds an enemy made elsewhere (boss totems and summoned rats) at a global point, like spawn().
+## Rats respect max_alive (they are freed at the cap); totems always come. Returns false when freed.
+func adopt(enemy: Enemy, at: Vector2) -> bool:
+	if _alive.size() >= max_alive and not (enemy is BoneTotem):
+		enemy.free()
+		return false
+	enemy.target = target
+	enemy.speed_multiplier = enemy_speed_multiplier
+	enemy.position = to_local(at)
+	enemy.died.connect(_on_enemy_died)
+	add_child(enemy)
+	_alive.append(enemy)
+	enemy_spawned.emit(enemy)
+	return true
+
+
+## Debug start later in the run (main: --start-at=SECONDS): the clock jumps to seconds, stream
+## enemies go on from there (no catch-up burst), once enemies whose time passed are skipped.
+func skip_to(seconds: float) -> void:
+	run_time = maxf(seconds, 0.0)
+	for id: String in spawn_ids:
+		if not Data.enemies.has(id):
+			continue
+		if spawn_kind(id) == SPAWN_ONCE:
+			if start_seconds(id) < run_time - Enemy.TIME_EPSILON:
+				_spawned_once[id] = true
+		else:
+			_next_at[id] = maxf(start_seconds(id), run_time)
+			_timers[id] = 0.0
 
 
 ## Random angle on the ring, radians, through Dice (conventions.md §4).

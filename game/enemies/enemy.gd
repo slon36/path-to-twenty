@@ -9,13 +9,16 @@ extends CharacterBody2D
 ## T-008: every role has its own look (LOOKS: colour, radius, shape; game-bible.md §8 — readable
 ## in a crowd by silhouette and colour); the collision circle follows the radius. Roles with their
 ## own behaviour extend this script: GoblinArcher (keeps distance, arrows), Ogre (charge).
+## T-010: BoneWarden (boss, shielded while its BoneTotems stand); HitStyle.BLOCKED — a hit the
+## boss shield took (amount 0, grey number); immovable — Thunderwave does not push it (totems).
 
 signal died(enemy: Enemy)
 ## style tells the damage number how to look (HitStyle.SYNERGY — orange, T-007).
 signal damaged(enemy: Enemy, amount: int, is_crit: bool, style: HitStyle)
 
-## NORMAL — a usual hit; SYNERGY — extra damage of a spell synergy (D-031), shown separately.
-enum HitStyle { NORMAL, SYNERGY }
+## NORMAL — a usual hit; SYNERGY — extra damage of a spell synergy (D-031), shown separately;
+## BLOCKED — the hit was taken by a shield (boss with standing totems, T-010): amount 0.
+enum HitStyle { NORMAL, SYNERGY, BLOCKED }
 ## Silhouette of a role: CIRCLE; OVAL — stretched along the moving direction (wolf).
 enum Shape { CIRCLE, OVAL }
 
@@ -33,6 +36,7 @@ const WOLF_COLOR: Color = Color(0.8, 0.62, 0.42)  # light brown
 const ARCHER_COLOR: Color = Color(0.36, 0.78, 0.3)  # green
 const ZOMBIE_COLOR: Color = Color(0.2, 0.4, 0.22)  # dark green
 const OGRE_COLOR: Color = Color(0.62, 0.24, 0.16)  # red-brown
+const BONE_COLOR: Color = Color(0.93, 0.91, 0.84)  # bone white (T-010 boss)
 ## Look of each enemy id: circle radius, px (also the collision radius), colour, silhouette
 ## (T-008 step 4: rat r12, wolf r14 oval, archer r12 + bow, zombie r16, ogre r32).
 const LOOKS: Dictionary[String, Dictionary] = {
@@ -41,6 +45,7 @@ const LOOKS: Dictionary[String, Dictionary] = {
 	"goblin_archer": {"radius": 12.0, "color": ARCHER_COLOR, "shape": Shape.CIRCLE},
 	"zombie": {"radius": 16.0, "color": ZOMBIE_COLOR, "shape": Shape.CIRCLE},
 	"ogre": {"radius": 32.0, "color": OGRE_COLOR, "shape": Shape.CIRCLE},
+	"bone_warden": {"radius": 40.0, "color": BONE_COLOR, "shape": Shape.CIRCLE},
 }
 ## Oval (wolf): half-length and half-width as shares of the radius (looks only).
 const OVAL_LENGTH: float = 1.35
@@ -81,6 +86,8 @@ var damage_max: int = 0
 var target: Player = null
 ## False — the enemy stands still and does not hit (hero died).
 var active: bool = true
+## True — knockback (Thunderwave) does not move it (T-010: the boss totems stand still).
+var immovable: bool = false
 
 var _contact_cooldown: float = 0.0
 ## Slowed (Ray of Frost): speed fraction removed and seconds left.
