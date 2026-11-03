@@ -1,5 +1,5 @@
 # Templates — шаблоны контента
-_Версия: 1.3 · обновлено: 2026-11-03 · правки по T-002…T-004_
+_Версия: 1.4 · обновлено: 2026-11-03 · правки по T-002…T-005_
 
 > Любой новый контент описывается по этим шаблонам — так документы остаются единообразными,
 > а Claude Code может переносить их в данные игры без догадок.
@@ -38,12 +38,16 @@ save (none|DEX|CON|WIS…), condition, upgrades (через ;), synergy, source 
   (число снарядов берётся отсюда, не из params). Крит удваивает кубики, но не бонус +N.
 - params: особые параметры через `;` в виде `ключ=значение`,
   например `teleport_px=200`, `knockback_px=150`, `homing=true`, `cantrip_scale_lvl=5`.
+- Сложение улучшений (T-005): перезарядка ×0,85 за каждое; радиус ×1,2 за каждое;
+  «+1 кубик» прибавляет кубик; удвоение заговора на 5 уровне — ещё +1 кубик сверху
+  (1d10 с одним улучшением → 3d10), как рост заговоров в D&D.
 
 ## Враг (строка в data/enemies.csv — эту таблицу читает игра)
 Колонки:
 `id, name_en, name_ru, role (swarm|fast|ranged|tank|exploder|summoner|elite|boss|special),
 hp_base, hp_growth_per_min, speed, damage, attack_pattern, ac, save_bonus,
-first_minute, teaches, source (SRD|own), numbers_from, status`
+first_minute, teaches, xp, source (SRD|own), numbers_from, status`
+- xp — опыт за убийство (кристалл); у босса 0 — забег после него заканчивается.
 - hp_base — здоровье на старте забега (0:00); здоровье = hp_base × (1 + hp_growth_per_min) ^ минуты.
   (До T-004 колонка называлась hp_at_min1 — имя было неточным.)
 
