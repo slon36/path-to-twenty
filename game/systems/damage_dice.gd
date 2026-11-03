@@ -48,3 +48,36 @@ func roll_hit(can_crit: bool) -> Dictionary:
 ## Expected damage of one projectile without crits: 1d4+1 → 3.5.
 func average() -> float:
 	return Dice.average(dice, sides, flat)
+
+
+## Smallest damage of one projectile: 1d4+1 → 2.
+func minimum() -> int:
+	return dice + flat
+
+
+## Largest damage of one projectile without crits: 1d4+1 → 5.
+func maximum() -> int:
+	return dice * sides + flat
+
+
+## Expected damage of the whole cast without crits: 3x1d4+1 → 10.5.
+func total_average() -> float:
+	return count * average()
+
+
+## A copy with more dice per projectile and a bigger flat bonus (upgrades, Ruin, cantrip scaling, T-005).
+func modified(extra_dice: int, extra_flat: int) -> DamageDice:
+	var result: DamageDice = DamageDice.new()
+	result.count = count
+	result.dice = dice + extra_dice
+	result.sides = sides
+	result.flat = flat + extra_flat
+	return result
+
+
+## "1d10", "3x1d4+1" — the same text format as the damage_dice column.
+func to_text() -> String:
+	var text: String = "%dd%d" % [dice, sides]
+	if flat != 0:
+		text += "%+d" % flat
+	return text if count == 1 else "%dx%s" % [count, text]

@@ -107,7 +107,7 @@ func test_missing_column_is_reported() -> void:
 	file.close()
 	var result: Array = []
 	await assert_error(func() -> void: result.append(GAME_DATA_SCRIPT.load_table(BROKEN_PATH, GAME_DATA_SCRIPT.ENEMY_COLUMNS))) \
-		.is_push_error("GameData: %s is missing columns: role, hp_base, hp_growth_per_min, speed, damage, attack_pattern, ac, save_bonus, first_minute, teaches, source, numbers_from, status" % BROKEN_PATH)
+		.is_push_error("GameData: %s is missing columns: role, hp_base, hp_growth_per_min, speed, damage, attack_pattern, ac, save_bonus, first_minute, xp, teaches, source, numbers_from, status" % BROKEN_PATH)
 	assert_int(result.size()).is_equal(1)
 	assert_bool((result[0] as Dictionary).is_empty()).is_true()
 
@@ -139,7 +139,7 @@ func test_spell_params_are_parsed() -> void:
 	assert_float(frost["slow"]).is_equal_approx(0.3, 0.0001)
 	assert_dict(Data.spells["shocking_grasp"]["params"]).is_equal({"cantrip_scale_lvl": 5})
 	var missile: Dictionary = Data.spells["magic_missile"]["params"]
-	assert_dict(missile).is_equal({"darts": 3, "homing": true, "projectile_speed": 450})
+	assert_dict(missile).is_equal({"homing": true, "projectile_speed": 450})
 	assert_bool(missile["homing"] is bool).is_true()
 	assert_dict(Data.spells["thunderwave"]["params"]).is_equal({"knockback_px": 150})
 	assert_dict(Data.spells["misty_step"]["params"]).is_equal({"teleport_px": 200})
@@ -160,3 +160,11 @@ func test_broken_params_are_reported() -> void:
 	await assert_error(func() -> void: result.append(GAME_DATA_SCRIPT.parse_params("speed"))) \
 		.is_push_error("GameData: cannot parse params 'speed'")
 	assert_dict(result[0]).is_empty()
+
+
+# T-005: experience per role (prototype.md §2 via T-005): rat 1, wolf and archer 2, zombie 3, ogre 25.
+func test_xp_column_per_role() -> void:
+	assert_bool(GAME_DATA_SCRIPT.ENEMY_COLUMNS.has("xp")).is_true()
+	var expected: Dictionary = {"giant_rat": "1", "wolf": "2", "goblin_archer": "2", "zombie": "3", "ogre": "25"}
+	for id: String in expected:
+		assert_str(Data.enemies[id]["xp"]).is_equal(expected[id])

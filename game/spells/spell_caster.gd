@@ -4,6 +4,9 @@ extends Node2D
 ## Each known spell has its own cooldown (cooldown_s from data/spells.csv); when it is ready,
 ## the spell fires at the nearest living enemy. No enemies — no shot, the spell waits ready.
 ## Projectiles are added to `world` (set by the main scene), so they do not move with the hero.
+## T-005: upgrades from the level-up choice (+1 damage die, cooldown −15%, radius +20%; at most
+## MAX_UPGRADES per spell), damage bonus by damage type (subclass Ruin) and cantrip scaling
+## (params cantrip_scale_lvl: from that hero level a cantrip rolls one die more — 1d10 → 2d10).
 
 signal spell_cast(spell_id: String)
 
@@ -18,20 +21,37 @@ const DAMAGE_COLORS: Dictionary[String, Color] = {
 }
 ## Side gap between projectiles of one cast at launch, px (looks only: Magic Missile darts fan out).
 const VOLLEY_GAP: float = 16.0
+## Upgrade kinds of the level-up choice (prototype.md §4 «Выбор уровня»).
+const UPGRADE_DICE: String = "dice"
+const UPGRADE_COOLDOWN: String = "cooldown"
+const UPGRADE_RADIUS: String = "radius"
+const UPGRADE_KINDS: PackedStringArray = [UPGRADE_DICE, UPGRADE_COOLDOWN, UPGRADE_RADIUS]
+## Upgrades per spell at most, all kinds together (T-005; templates.md: «до 5 ступеней»).
+const MAX_UPGRADES: int = 5
 
 ## Spells known at the start (prototype.md §2: level 1 — Fire Bolt).
 @export var start_spells: PackedStringArray = ["fire_bolt"]
+## Cooldown multiplier of one cooldown upgrade (prototype.md §4: −15%). Upgrades multiply: 0.85².
+@export var cooldown_upgrade_factor: float = 0.85
+## Radius multiplier of one radius upgrade (prototype.md §4: +20%). Upgrades multiply: 1.2².
+@export var radius_upgrade_factor: float = 1.2
 
 ## Node that receives projectiles. Without it the caster does not fire.
 var world: Node = null
 ## False — no more casting (hero died).
 var active: bool = true
+## Hero level: cantrips scale with it (params cantrip_scale_lvl). Set by the Player.
+var hero_level: int = 1
 
 var _known: PackedStringArray = []
 ## spell id → seconds until ready
 var _cooldowns: Dictionary[String, float] = {}
-## spell id → parsed damage_dice
-var _damage: Dictionary[String, DamageDice] = {}
+## spell id → parsed damage_dice from spells.csv (before upgrades and bonuses)
+var _base_damage: Dictionary[String, DamageDice] = {}
+## spell id → {upgrade kind: count}
+var _upgrades: Dictionary[String, Dictionary] = {}
+## damage_type → flat bonus to every hit of that type (subclass Ruin: fire +2, lightning +2)
+var _type_bonus: Dictionary[String, int] = {}
 
 
 func _ready() -> void:
@@ -66,16 +86,28 @@ func learn(id: String) -> bool:
 	if row.is_empty():
 		push_error("SpellCaster: unknown spell id '%s'" % id)
 		return false
-	if row["trigger"] != "auto" or not (row["params"] as Dictionary).has("projectile_speed"):
+	if not is_castable(id):
 		push_error("SpellCaster: spell '%s' is not a projectile auto attack" % id)
 		return false
-	var damage: DamageDice = DamageDice.parse(row["damage_dice"])
-	if damage == null:
+	if base_damage(id) == null:
 		return false
-	_damage[id] = damage
 	_cooldowns[id] = 0.0
+	_upgrades[id] = {}
 	_known.append(id)
 	return true
+
+
+## True when this caster can already fire the spell: an auto attack with a projectile.
+## Shocking Grasp (aura) and Scorching Ray are not ready yet (T-007), so they are false.
+static func is_castable(id: String) -> bool:
+	var row: Dictionary = Data.spells.get(id, {})
+	if row.is_empty() or row["trigger"] != "auto":
+		return false
+	return (row["params"] as Dictionary).has("projectile_speed")
+
+
+func knows(id: String) -> bool:
+	return _known.has(id)
 
 
 ## Debug F4: learns the next spell of DEBUG_LEARN_ORDER. Returns its id, or "" when all are known.
@@ -110,16 +142,17 @@ func advance(delta: float) -> void:
 			_cooldowns[id] = 0.0
 			continue
 		cast(id, target)
-		_cooldowns[id] = left + float(Data.spells[id]["cooldown_s"])
+		_cooldowns[id] = left + cooldown_for(id)
 
 
 ## Launches the projectiles of a spell at a target. Returns them (for tests).
+## The number of projectiles comes from damage_dice: "3x1d4+1" → 3 (T-005: no darts param).
 func cast(id: String, target: Enemy) -> Array[Projectile]:
 	var row: Dictionary = Data.spells[id]
 	var params: Dictionary = row["params"]
-	var damage: DamageDice = _damage[id]
+	var damage: DamageDice = damage_for(id)
 	var homing: bool = params.get("homing", false)
-	var count: int = int(params.get("darts", damage.count))
+	var count: int = damage.count
 	var aim: Vector2 = global_position.direction_to(target.global_position)
 	var result: Array[Projectile] = []
 	for i: int in count:
@@ -140,3 +173,96 @@ func cast(id: String, target: Enemy) -> Array[Projectile]:
 		result.append(projectile)
 	spell_cast.emit(id)
 	return result
+
+
+## damage_dice of a spell as in spells.csv, parsed once. Null when the spell has no damage.
+func base_damage(id: String) -> DamageDice:
+	if not _base_damage.has(id):
+		var text: String = Data.spells.get(id, {}).get("damage_dice", "")
+		if text.is_empty():
+			return null
+		var parsed: DamageDice = DamageDice.parse(text)
+		if parsed == null:
+			return null
+		_base_damage[id] = parsed
+	return _base_damage[id]
+
+
+## Damage of a spell now: base dice + cantrip scaling + dice upgrades; flat + type bonus (Ruin).
+## extra_dice_upgrades previews the card «+1 die» without buying it. Works for unknown spells too
+## (the card of a new spell shows its numbers). Null when the spell has no damage.
+func damage_for(id: String, extra_dice_upgrades: int = 0) -> DamageDice:
+	var base: DamageDice = base_damage(id)
+	if base == null:
+		return null
+	var row: Dictionary = Data.spells[id]
+	var extra_dice: int = upgrade_level(id, UPGRADE_DICE) + extra_dice_upgrades
+	if cantrip_scaled(id):
+		extra_dice += 1
+	return base.modified(extra_dice, _type_bonus.get(row["damage_type"], 0))
+
+
+## True when the spell is a cantrip whose cantrip_scale_lvl has been reached (prototype.md §2: 5).
+func cantrip_scaled(id: String) -> bool:
+	var row: Dictionary = Data.spells.get(id, {})
+	if row.is_empty() or int(row["circle"]) != 0:
+		return false
+	var params: Dictionary = row["params"]
+	return params.has("cantrip_scale_lvl") and hero_level >= int(params["cantrip_scale_lvl"])
+
+
+## Cooldown of a spell with its cooldown upgrades, s (extra previews more upgrades).
+func cooldown_for(id: String, extra_upgrades: int = 0) -> float:
+	var base: float = float(Data.spells[id]["cooldown_s"])
+	return base * pow(cooldown_upgrade_factor, upgrade_level(id, UPGRADE_COOLDOWN) + extra_upgrades)
+
+
+## Radius of a spell with its radius upgrades, px; 0 for spells without a radius.
+func radius_for(id: String, extra_upgrades: int = 0) -> float:
+	var base: float = float(Data.spells[id]["radius_px"])
+	return base * pow(radius_upgrade_factor, upgrade_level(id, UPGRADE_RADIUS) + extra_upgrades)
+
+
+## How many upgrades of one kind a spell has.
+func upgrade_level(id: String, kind: String) -> int:
+	return int(_upgrades.get(id, {}).get(kind, 0))
+
+
+## All upgrades of a spell, every kind together.
+func upgrade_count(id: String) -> int:
+	var total: int = 0
+	for kind: String in _upgrades.get(id, {}):
+		total += int(_upgrades[id][kind])
+	return total
+
+
+## True when a known spell can take this upgrade: under MAX_UPGRADES, and radius only
+## for spells with a radius (radius_px > 0).
+func can_upgrade(id: String, kind: String) -> bool:
+	if not _known.has(id) or not UPGRADE_KINDS.has(kind):
+		return false
+	if upgrade_count(id) >= MAX_UPGRADES:
+		return false
+	if kind == UPGRADE_RADIUS:
+		return float(Data.spells[id]["radius_px"]) > 0.0
+	return true
+
+
+## Buys one upgrade. A cooldown in progress is shortened in proportion. Returns false when not allowed.
+func upgrade(id: String, kind: String) -> bool:
+	if not can_upgrade(id, kind):
+		return false
+	var before: float = cooldown_for(id)
+	_upgrades[id][kind] = upgrade_level(id, kind) + 1
+	if kind == UPGRADE_COOLDOWN and before > 0.0:
+		_cooldowns[id] = _cooldowns[id] * cooldown_for(id) / before
+	return true
+
+
+## Adds a flat bonus to every hit of a damage type (subclass Ruin, prototype.md §2).
+func add_type_bonus(damage_type: String, amount: int) -> void:
+	_type_bonus[damage_type] = _type_bonus.get(damage_type, 0) + amount
+
+
+func type_bonus(damage_type: String) -> int:
+	return _type_bonus.get(damage_type, 0)
