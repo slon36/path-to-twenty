@@ -1,10 +1,18 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://game/ui/hud.gd" id="1_hud"]
 [ext_resource type="PackedScene" path="res://game/ui/level_up_panel.tscn" id="2_level_up"]
 [ext_resource type="Script" path="res://game/ui/cast_bar.gd" id="3_cast_bar"]
 [ext_resource type="Script" path="res://game/ui/dm_roll_banner.gd" id="4_dm_roll"]
 [ext_resource type="Script" path="res://game/ui/boss_bar.gd" id="5_boss_bar"]
+[ext_resource type="Shader" path="res://game/ui/hurt_edges.gdshader" id="6_hurt_edges"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_hurt"]
+shader = ExtResource("6_hurt_edges")
+shader_parameter/edge_color = Color(0.9, 0.05, 0.05, 1)
+shader_parameter/intensity = 0.0
+shader_parameter/inner = 0.55
+shader_parameter/outer = 1.05
 
 [node name="Hud" type="CanvasLayer"]
 script = ExtResource("1_hud")
@@ -168,6 +176,17 @@ grow_horizontal = 2
 grow_vertical = 2
 mouse_filter = 2
 color = Color(1, 1, 1, 0)
+
+[node name="HurtEdges" type="ColorRect" parent="."]
+unique_name_in_owner = true
+visible = false
+material = SubResource("ShaderMaterial_hurt")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
 
 [node name="LevelUpPanel" parent="." instance=ExtResource("2_level_up")]
 unique_name_in_owner = true

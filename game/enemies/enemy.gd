@@ -11,6 +11,8 @@ extends CharacterBody2D
 ## own behaviour extend this script: GoblinArcher (keeps distance, arrows), Ogre (charge).
 ## T-010: BoneWarden (boss, shielded while its BoneTotems stand); HitStyle.BLOCKED — a hit the
 ## boss shield took (amount 0, grey number); immovable — Thunderwave does not push it (totems).
+## T-011: a hit makes the body white for hit_flash_seconds; burst_color() — colour of the death
+## particles (the main scene makes them).
 
 signal died(enemy: Enemy)
 ## style tells the damage number how to look (HitStyle.SYNERGY — orange, T-007).
@@ -64,6 +66,9 @@ const OVAL_WIDTH: float = 0.75
 @export var burning_outline_width: float = 4.0
 ## Extra gap, px, at which the enemy still counts as touching: solid bodies stop at the edge.
 @export var contact_margin: float = 4.0
+## White flash on a hit (T-011: 0.05 s of game time), colour of the body meanwhile.
+@export var hit_flash_seconds: float = 0.05
+@export var hit_flash_color: Color = Color.WHITE
 
 var enemy_id: String = ""
 ## Column role: swarm, fast, ranged, tank, elite, boss.
@@ -97,6 +102,8 @@ var _slow_left: float = 0.0
 var _burn_damage: int = 0
 var _burn_left: float = 0.0
 var _burn_tick_left: float = 0.0
+## Seconds left of the white hit flash (T-011).
+var _hit_flash_left: float = 0.0
 
 
 func _enter_tree() -> void:
@@ -106,6 +113,7 @@ func _enter_tree() -> void:
 
 func _physics_process(delta: float) -> void:
 	tick_status(delta)
+	tick_hit_flash(delta)
 	if is_dead() or not active or not is_instance_valid(target):
 		velocity = Vector2.ZERO
 		return
@@ -122,7 +130,7 @@ func move(_delta: float) -> void:
 
 
 func _draw() -> void:
-	var fill: Color = slowed_color if is_slowed() else body_color
+	var fill: Color = current_fill()
 	var line_color: Color = burning_outline_color if is_burning() else outline_color
 	var line_width: float = burning_outline_width if is_burning() else 2.0
 	if shape == Shape.OVAL:
@@ -130,6 +138,36 @@ func _draw() -> void:
 	draw_circle(Vector2.ZERO, radius, fill)
 	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 24, line_color, line_width, true)
 	draw_set_transform(Vector2.ZERO)
+
+
+## Body colour now: white during the hit flash, blue while Slowed, else the role colour.
+func current_fill() -> Color:
+	if is_hit_flashing():
+		return hit_flash_color
+	return slowed_color if is_slowed() else body_color
+
+
+## Colour of the death particles (T-011): the role colour.
+func burst_color() -> Color:
+	return body_color
+
+
+func is_hit_flashing() -> bool:
+	return _hit_flash_left > 0.0
+
+
+## Starts the white hit flash (T-011).
+func start_hit_flash() -> void:
+	_hit_flash_left = hit_flash_seconds
+	queue_redraw()
+
+
+func tick_hit_flash(delta: float) -> void:
+	if _hit_flash_left <= 0.0:
+		return
+	_hit_flash_left = maxf(_hit_flash_left - delta, 0.0)
+	if _hit_flash_left == 0.0:
+		queue_redraw()
 
 
 ## Angle the enemy faces, radians: the moving direction, or towards the hero when standing.
@@ -238,6 +276,7 @@ func take_damage(amount: int, is_crit: bool = false, style: HitStyle = HitStyle.
 	if is_dead() or amount <= 0:
 		return
 	health = maxf(health - amount, 0.0)
+	start_hit_flash()
 	damaged.emit(self, amount, is_crit, style)
 	if health == 0.0:
 		active = false

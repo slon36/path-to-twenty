@@ -7,9 +7,12 @@ extends CharacterBody2D
 ## T-006: spell slots (child SpellSlots) and manual spells on keys 1 / 2 / 3 (child ManualCaster);
 ## remembers the last moving direction for Misty Step.
 ## T-008: immortal (bot flag --immortal, measuring runs only) — damage does not lower health.
+## T-011: damage makes the hero red for hurt_flash_seconds and emits hurt (sound, red screen edges).
 
 signal health_changed(current: int, maximum: int)
 signal died
+## Health went down by amount (T-011: the main scene plays a sound and reddens the screen edges).
+signal hurt(amount: int)
 ## A new level is applied. rewards — special rewards of this level for the «Received: …» plaque,
 ## each {"key": translation key, "args": Array for the key's %-placeholders}.
 signal leveled_up(level: int, rewards: Array[Dictionary])
@@ -39,6 +42,9 @@ const RUIN_DAMAGE_TYPES: PackedStringArray = ["fire", "lightning"]
 @export var asi_intelligence: int = 2
 ## Ruin flat bonus to fire and lightning damage (prototype.md §2: +2).
 @export var ruin_damage_bonus: int = 2
+## Red flash of the body on damage (T-011: 0.1 s of game time).
+@export var hurt_flash_seconds: float = 0.1
+@export var hurt_color: Color = Color(1.0, 0.2, 0.2)
 
 var health: int = 0
 ## Bot flag --immortal (T-008): take_damage changes nothing. False in a normal game.
@@ -51,6 +57,8 @@ var fireball_learned: bool = false
 
 ## Last non-zero moving direction (Misty Step when standing; T-006). Starts facing right.
 var _last_direction: Vector2 = Vector2.RIGHT
+## Seconds left of the red hurt flash (T-011).
+var _hurt_left: float = 0.0
 
 @onready var spell_caster: SpellCaster = $SpellCaster
 @onready var experience: Experience = $Experience
@@ -64,6 +72,10 @@ func _ready() -> void:
 	reset_health()
 
 
+func _process(delta: float) -> void:
+	tick_hurt_flash(delta)
+
+
 func _physics_process(_delta: float) -> void:
 	if is_dead():
 		velocity = Vector2.ZERO
@@ -74,7 +86,7 @@ func _physics_process(_delta: float) -> void:
 
 
 func _draw() -> void:
-	draw_circle(Vector2.ZERO, radius, body_color)
+	draw_circle(Vector2.ZERO, radius, hurt_color if is_hurt_flashing() else body_color)
 	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 48, outline_color, 3.0, true)
 
 
@@ -104,9 +116,24 @@ func take_damage(amount: int) -> void:
 	if is_dead() or amount <= 0 or immortal:
 		return
 	health = maxi(health - amount, 0)
+	_hurt_left = hurt_flash_seconds
+	queue_redraw()
 	health_changed.emit(health, max_health)
+	hurt.emit(amount)
 	if health == 0:
 		died.emit()
+
+
+func is_hurt_flashing() -> bool:
+	return _hurt_left > 0.0
+
+
+func tick_hurt_flash(delta: float) -> void:
+	if _hurt_left <= 0.0:
+		return
+	_hurt_left = maxf(_hurt_left - delta, 0.0)
+	if _hurt_left == 0.0:
+		queue_redraw()
 
 
 ## Full health, as at the start of a run.

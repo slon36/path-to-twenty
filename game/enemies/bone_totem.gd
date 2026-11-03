@@ -17,12 +17,13 @@ const TOTEM_ROLE: String = "totem"
 
 func _physics_process(delta: float) -> void:
 	tick_status(delta)
+	tick_hit_flash(delta)
 	velocity = Vector2.ZERO
 
 
 func _draw() -> void:
 	var rect: Rect2 = Rect2(-body_size / 2.0, body_size)
-	draw_rect(rect, slowed_color if is_slowed() else totem_color)
+	draw_rect(rect, hit_flash_color if is_hit_flashing() else (slowed_color if is_slowed() else totem_color))
 	var line_color: Color = burning_outline_color if is_burning() else totem_outline_color
 	draw_rect(rect, line_color, false, burning_outline_width if is_burning() else 2.0)
 
@@ -47,6 +48,11 @@ func setup_totem(totem_health: float) -> void:
 		rect.size = body_size
 		collision.shape = rect
 	queue_redraw()
+
+
+## Death particles of a totem are its own white (T-011).
+func burst_color() -> Color:
+	return totem_color
 
 
 ## A totem never moves: knockback is ignored (immovable), its own speed is 0.

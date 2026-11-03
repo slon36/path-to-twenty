@@ -11,6 +11,7 @@ extends Enemy
 ## the boss. Contact damage — damage_min of the column (8), once per second as for every enemy.
 ## The boss does not add its minions to the tree itself: it asks with minion_summoned, and the
 ## Spawner adopts them (alive list, stop, signals).
+## The boss is immovable: Thunderwave does not push it (prototype.md §6, after T-010; T-011).
 
 ## A minion (totem or rat) should appear at a point; the Spawner adds it to the world.
 signal minion_summoned(minion: Enemy, at: Vector2)
@@ -65,6 +66,10 @@ var _window_left: float = 0.0
 var _state_left: float = 0.0
 var _summon_left: float = 0.0
 var _age: float = 0.0
+
+
+func _init() -> void:
+	immovable = true
 
 
 func _ready() -> void:
@@ -238,6 +243,7 @@ func take_damage(amount: int, is_crit: bool = false, style: HitStyle = HitStyle.
 	if is_dead() or amount <= 0:
 		return
 	if is_shielded():
+		start_hit_flash()
 		damaged.emit(self, 0, false, HitStyle.BLOCKED)
 		return
 	super.take_damage(amount, is_crit, style)
