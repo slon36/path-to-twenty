@@ -49,3 +49,10 @@ UI_REWARD_RUIN,subclass Ruin (+%d fire and lightning damage),подкласс Р
 UI_REWARD_ASI,"Intelligence +%d, spell save DC %d","Интеллект +%d, Сл заклинаний %d"
 UI_REWARD_CANTRIPS,cantrips deal two dice,заговоры бьют двумя кубиками
 UI_REWARD_FIREBALL,Fireball learned,Огненный шар изучен
+UI_HINT_DICE_MODE,F2 — cast die mode,F2 — режим кубика на касте
+UI_DICE_MODE_CHANGED,Cast die: %s,Кубик на касте: %s
+UI_DICE_MODE_UP,only up,только вверх
+UI_DICE_MODE_BOTH,both ways,в обе стороны
+UI_CAST_FROM_LEVEL,from Lv. %d,с %d ур.
+UI_CAST_SOON,soon,скоро
+UI_CAST_FIZZLE,fizzle!,пшик!

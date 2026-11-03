@@ -44,6 +44,8 @@ var active: bool = true
 var hero_level: int = 1
 
 var _known: PackedStringArray = []
+## Manual spells with damage (T-006): not fired here, but take «+1 damage die» upgrades.
+var _manual: PackedStringArray = []
 ## spell id → seconds until ready
 var _cooldowns: Dictionary[String, float] = {}
 ## spell id → parsed damage_dice from spells.csv (before upgrades and bonuses)
@@ -108,6 +110,31 @@ static func is_castable(id: String) -> bool:
 
 func knows(id: String) -> bool:
 	return _known.has(id)
+
+
+## Registers a manual spell with damage (Thunderwave, T-006): the caster does not fire it
+## (ManualCaster does), but keeps its damage, Ruin bonus and «+1 damage die» upgrades.
+## Returns false for an unknown, auto, damageless or already registered spell.
+func learn_manual(id: String) -> bool:
+	if _manual.has(id):
+		return false
+	var row: Dictionary = Data.spells.get(id, {})
+	if row.is_empty() or row["trigger"] != "manual" or base_damage(id) == null:
+		return false
+	_upgrades[id] = {}
+	_manual.append(id)
+	return true
+
+
+func knows_manual(id: String) -> bool:
+	return _manual.has(id)
+
+
+## Spells that level-up cards can upgrade: auto spells, then manual ones with damage.
+func upgradable_spells() -> PackedStringArray:
+	var result: PackedStringArray = _known.duplicate()
+	result.append_array(_manual)
+	return result
 
 
 ## Debug F4: learns the next spell of DEBUG_LEARN_ORDER. Returns its id, or "" when all are known.
@@ -237,11 +264,13 @@ func upgrade_count(id: String) -> int:
 
 
 ## True when a known spell can take this upgrade: under MAX_UPGRADES, and radius only
-## for spells with a radius (radius_px > 0).
+## for spells with a radius (radius_px > 0). Manual spells (T-006) — only UPGRADE_DICE.
 func can_upgrade(id: String, kind: String) -> bool:
-	if not _known.has(id) or not UPGRADE_KINDS.has(kind):
+	if not UPGRADE_KINDS.has(kind) or upgrade_count(id) >= MAX_UPGRADES:
 		return false
-	if upgrade_count(id) >= MAX_UPGRADES:
+	if _manual.has(id):
+		return kind == UPGRADE_DICE  # T-006 step 9: manual spells take only «+1 damage die»
+	if not _known.has(id):
 		return false
 	if kind == UPGRADE_RADIUS:
 		return float(Data.spells[id]["radius_px"]) > 0.0

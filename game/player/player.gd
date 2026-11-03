@@ -4,6 +4,8 @@ extends CharacterBody2D
 ## auto attacks through the child SpellCaster (T-004).
 ## T-005: experience through the child Experience, level growth (prototype.md §2, §3):
 ## +6 health per level, special rewards at levels 3, 4 and 5.
+## T-006: spell slots (child SpellSlots) and manual spells on keys 1 / 2 / 3 (child ManualCaster);
+## remembers the last moving direction for Misty Step.
 
 signal health_changed(current: int, maximum: int)
 signal died
@@ -44,12 +46,18 @@ var subclass: String = ""
 ## Marked on POWER_LEVEL; the spell itself comes in T-007.
 var fireball_learned: bool = false
 
+## Last non-zero moving direction (Misty Step when standing; T-006). Starts facing right.
+var _last_direction: Vector2 = Vector2.RIGHT
+
 @onready var spell_caster: SpellCaster = $SpellCaster
 @onready var experience: Experience = $Experience
+@onready var spell_slots: SpellSlots = $SpellSlots
+@onready var manual_caster: ManualCaster = $ManualCaster
 
 
 func _ready() -> void:
 	experience.level_reached.connect(apply_level)
+	manual_caster.setup(self, spell_caster, spell_slots)
 	reset_health()
 
 
@@ -58,6 +66,7 @@ func _physics_process(_delta: float) -> void:
 		velocity = Vector2.ZERO
 		return
 	velocity = compute_velocity(get_move_direction(), move_speed)
+	facing_direction()  # remembers the moving direction for Misty Step
 	move_and_slide()
 
 
@@ -70,6 +79,15 @@ func _draw() -> void:
 ## so a keyboard diagonal is (0.707, 0.707), not (1, 1).
 func get_move_direction() -> Vector2:
 	return Input.get_vector(&"move_left", &"move_right", &"move_up", &"move_down")
+
+
+## Unit direction the hero faces: the moving direction now, or the last one when standing
+## (Misty Step, prototype.md §4). Also remembers the moving direction.
+func facing_direction() -> Vector2:
+	var moving: Vector2 = get_move_direction()
+	if not moving.is_zero_approx():
+		_last_direction = moving.normalized()
+	return _last_direction
 
 
 ## Velocity for a direction. Length is clamped to 1 so a diagonal is never faster
@@ -113,6 +131,7 @@ func apply_level(new_level: int) -> void:
 	health += health_per_level
 	health_changed.emit(health, max_health)
 	spell_caster.hero_level = new_level
+	manual_caster.set_hero_level(new_level)
 	var rewards: Array[Dictionary] = []
 	if new_level == SUBCLASS_LEVEL:
 		subclass = "ruin"
