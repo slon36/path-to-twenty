@@ -66,3 +66,8 @@ DM_GOLDEN_HOUR_NAME,Golden Hour,Золотой час
 DM_GOLDEN_HOUR_DESC,Experience ×2,Опыт ×2
 DM_INSPIRATION_NAME,Inspiration,Вдохновение
 DM_INSPIRATION_DESC,All spell slots restored,Все ячейки восстановлены
+UI_BOSS_INCOMING,The Bone Warden rises!,Восстаёт Костяной страж!
+UI_BOSS_WINDOW,%d s,%d с
+UI_VICTORY,Victory!,Победа!
+UI_RUN_TIME,Run time: %s,Время забега: %s
+UI_HERO_LEVEL,Hero level: %d,Уровень героя: %d

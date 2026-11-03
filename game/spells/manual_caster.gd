@@ -425,8 +425,11 @@ static func knockback_target(at: Vector2, center: Vector2, distance: float) -> V
 	return at + away.normalized() * distance
 
 
-## Pushes an enemy away from center by distance over knockback_seconds. Returns the tween.
+## Pushes an enemy away from center by distance over knockback_seconds. Returns the tween;
+## null for an immovable enemy (T-010: boss totems stay in place).
 func knock_back(enemy: Enemy, center: Vector2, distance: float) -> Tween:
+	if enemy.immovable:
+		return null
 	var target: Vector2 = knockback_target(enemy.global_position, center, distance)
 	var tween: Tween = enemy.create_tween()
 	tween.set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
