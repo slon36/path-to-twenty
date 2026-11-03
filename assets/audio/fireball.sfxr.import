@@ -1,0 +1,17 @@
+[remap]
+
+importer="com.timothyqiu.gdfxr.importer"
+type="AudioStreamWAV"
+uid="uid://felbw3j2ohts"
+path="res://.godot/imported/fireball.sfxr-e383598c79a56127a33e3120d6ac459b.sample"
+
+[deps]
+
+source_file="res://assets/audio/fireball.sfxr"
+dest_files=["res://.godot/imported/fireball.sfxr-e383598c79a56127a33e3120d6ac459b.sample"]
+
+[params]
+
+loop=false
+bit_depth=0
+sample_rate=0

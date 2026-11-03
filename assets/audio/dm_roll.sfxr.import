@@ -1,0 +1,17 @@
+[remap]
+
+importer="com.timothyqiu.gdfxr.importer"
+type="AudioStreamWAV"
+uid="uid://jop1p0gj28mk"
+path="res://.godot/imported/dm_roll.sfxr-e2ca88dfdd1559bc8133d1c4cacbc3d5.sample"
+
+[deps]
+
+source_file="res://assets/audio/dm_roll.sfxr"
+dest_files=["res://.godot/imported/dm_roll.sfxr-e2ca88dfdd1559bc8133d1c4cacbc3d5.sample"]
+
+[params]
+
+loop=false
+bit_depth=0
+sample_rate=0

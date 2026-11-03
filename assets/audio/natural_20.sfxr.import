@@ -1,0 +1,17 @@
+[remap]
+
+importer="com.timothyqiu.gdfxr.importer"
+type="AudioStreamWAV"
+uid="uid://p6lrgptflu0v"
+path="res://.godot/imported/natural_20.sfxr-967dac56a55e2639a4aff1d3467363d3.sample"
+
+[deps]
+
+source_file="res://assets/audio/natural_20.sfxr"
+dest_files=["res://.godot/imported/natural_20.sfxr-967dac56a55e2639a4aff1d3467363d3.sample"]
+
+[params]
+
+loop=false
+bit_depth=0
+sample_rate=0
