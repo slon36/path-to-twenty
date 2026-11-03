@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
 ## Manual spells in the main scene (T-006): F2 switches the cast die mode with a 2 s notice (з),
 ## the HUD shows buttons and slots, a failed cast blinks, a natural 20 is loud
-## (hit-stop, flash, shake).
+## (T-011: slow motion and a grey world, then flash and shake — see tests/main/game_feel_t011_test.gd).
 
 const MAIN_SCENE: PackedScene = preload("res://game/main/main.tscn")
 
@@ -133,18 +133,18 @@ func test_failed_cast_blinks_button() -> void:
 	assert_bool(bar.is_blinking(0)).is_false()
 
 
-func test_natural_20_hit_stop_flash_shake() -> void:
+func test_natural_20_slow_motion_then_flash_shake() -> void:
 	var main: Node2D = _main()
 	var hud: Hud = main.get_node("Hud") as Hud
 	var camera: ShakeCamera = main.get_node("Player/Camera") as ShakeCamera
 	var player: Player = main.get_node("Player") as Player
 	player.manual_caster.natural_20.emit()
-	assert_bool(main.is_hit_stopped()).is_true()
-	assert_float(Engine.time_scale).is_equal(0.0)
+	assert_bool(main.is_slow_motion()).is_true()
+	assert_bool(hud.is_flashing()).is_false()
+	main.end_slow_motion()
+	assert_float(Engine.time_scale).is_equal(1.0)
 	assert_bool(hud.is_flashing()).is_true()
 	assert_bool(camera.is_shaking()).is_true()
-	await await_millis(250)
-	assert_float(Engine.time_scale).is_equal(1.0)
 	hud.advance(1.0)
 	camera.advance(1.0)
 	assert_bool(hud.is_flashing()).is_false()
