@@ -1,5 +1,5 @@
 # Templates — шаблоны контента
-_Версия: 1.1 · обновлено: 2026-11-03 · правки по T-002_
+_Версия: 1.2 · обновлено: 2026-11-03 · правки по T-002, T-003_
 
 > Любой новый контент описывается по этим шаблонам — так документы остаются единообразными,
 > а Claude Code может переносить их в данные игры без догадок.
@@ -41,8 +41,10 @@ save (none|DEX|CON|WIS…), condition, upgrades (через ;), synergy, source 
 ## Враг (строка в data/enemies.csv — эту таблицу читает игра)
 Колонки:
 `id, name_en, name_ru, role (swarm|fast|ranged|tank|exploder|summoner|elite|boss|special),
-hp_at_min1, hp_growth_per_min, speed, damage, attack_pattern, ac, save_bonus,
+hp_base, hp_growth_per_min, speed, damage, attack_pattern, ac, save_bonus,
 first_minute, teaches, source (SRD|own), numbers_from, status`
+- hp_base — здоровье на старте забега (0:00); здоровье = hp_base × (1 + hp_growth_per_min) ^ минуты.
+  (До T-004 колонка называлась hp_at_min1 — имя было неточным.)
 
 ## Босс (docs/bosses/<id>.md)
 ```
