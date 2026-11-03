@@ -7,6 +7,8 @@ extends CanvasLayer
 ## white screen flash on a natural 20.
 ## T-008: plaque «An ogre approaches!» (UI_ELITE_INCOMING) for elite_seconds when the elite comes.
 ## T-009: DM Roll plaque at the top centre (DmRollBanner; the main scene binds it to the DmRoll).
+## T-010: plaque «The Bone Warden rises!» (UI_BOSS_INCOMING) for boss_seconds, the boss health
+## bar (BossBar) and the victory panel: run time, hero level, «Play again» (R / Enter as on death).
 
 signal play_again_pressed
 
@@ -14,6 +16,8 @@ signal play_again_pressed
 @export var dice_mode_seconds: float = 2.0
 ## Seconds the elite plaque stays (T-008: 2 s).
 @export var elite_seconds: float = 2.0
+## Seconds the boss plaque stays (T-010: 2 s).
+@export var boss_seconds: float = 2.0
 ## White flash of a natural 20: start alpha and fade time (prototype.md §8).
 @export var flash_alpha: float = 0.8
 @export var flash_seconds: float = 0.3
@@ -26,6 +30,9 @@ var _dice_mode: ManualCaster.DiceMode = ManualCaster.DiceMode.UP_ONLY
 var _dice_mode_left: float = 0.0
 var _flash_left: float = 0.0
 var _elite_left: float = 0.0
+var _boss_left: float = 0.0
+var _victory_seconds: float = 0.0
+var _victory_level: int = 1
 
 @onready var _title_label: Label = %TitleLabel
 @onready var _hint_label: Label = %HintLabel
@@ -44,11 +51,21 @@ var _elite_left: float = 0.0
 @onready var _flash: ColorRect = %Flash
 @onready var _elite_label: Label = %EliteLabel
 @onready var dm_roll_banner: DmRollBanner = %DmRollBanner
+@onready var _boss_label: Label = %BossLabel
+@onready var boss_bar: BossBar = %BossBar
+@onready var _victory: Control = %Victory
+@onready var _victory_label: Label = %VictoryLabel
+@onready var _run_time_label: Label = %RunTimeLabel
+@onready var _hero_level_label: Label = %HeroLevelLabel
+@onready var _victory_button: Button = %VictoryPlayAgainButton
+@onready var _victory_hint: Label = %VictoryPlayAgainHint
 
 
 func _ready() -> void:
 	_game_over.visible = false
+	_victory.visible = false
 	_play_again_button.pressed.connect(play_again_pressed.emit)
+	_victory_button.pressed.connect(play_again_pressed.emit)
 	set_time(0.0)
 	_update_texts()
 
@@ -132,6 +149,36 @@ func is_elite_incoming_shown() -> bool:
 	return _elite_label.visible
 
 
+## Shows «The Bone Warden rises!» for boss_seconds and the boss health bar (T-010).
+func show_boss_incoming(boss: BoneWarden) -> void:
+	_boss_left = boss_seconds
+	_boss_label.text = tr("UI_BOSS_INCOMING")
+	_boss_label.visible = true
+	boss_bar.bind(boss)
+
+
+func is_boss_incoming_shown() -> bool:
+	return _boss_label.visible
+
+
+## Shows the victory panel: run time and hero level (T-010).
+func show_victory(run_seconds: float, hero_level: int) -> void:
+	_victory_seconds = run_seconds
+	_victory_level = hero_level
+	_victory.visible = true
+	boss_bar.visible = false
+	_update_texts()
+
+
+func is_victory_shown() -> bool:
+	return _victory.visible
+
+
+## Texts of the victory panel (tests): title, run time, hero level.
+func victory_texts() -> PackedStringArray:
+	return [_victory_label.text, _run_time_label.text, _hero_level_label.text]
+
+
 ## White screen flash (natural 20 on a cast, prototype.md §8).
 func flash() -> void:
 	_flash_left = flash_seconds
@@ -153,6 +200,10 @@ func advance(delta: float) -> void:
 		_elite_left -= delta
 		if _elite_left <= 0.0:
 			_elite_label.visible = false
+	if _boss_left > 0.0:
+		_boss_left -= delta
+		if _boss_left <= 0.0:
+			_boss_label.visible = false
 	if _flash_left > 0.0:
 		_flash_left -= delta
 		_flash.color.a = flash_alpha * clampf(_flash_left / flash_seconds, 0.0, 1.0)
@@ -174,3 +225,9 @@ func _update_texts() -> void:
 	_play_again_button.text = tr("UI_PLAY_AGAIN")
 	_play_again_hint.text = tr("UI_HINT_PLAY_AGAIN")
 	_dice_mode_label.text = dice_mode_text()
+	_boss_label.text = tr("UI_BOSS_INCOMING")
+	_victory_label.text = tr("UI_VICTORY")
+	_run_time_label.text = tr("UI_RUN_TIME") % format_time(_victory_seconds)
+	_hero_level_label.text = tr("UI_HERO_LEVEL") % _victory_level
+	_victory_button.text = tr("UI_PLAY_AGAIN")
+	_victory_hint.text = tr("UI_HINT_PLAY_AGAIN")

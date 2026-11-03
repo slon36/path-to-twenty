@@ -19,6 +19,11 @@ extends Node2D
 ## The bot log also prints when the elite came and how long it lived.
 ## T-009: DM Roll (DmRoll) follows the Spawner's run clock and rolls at 0:30, 1:30, …; the HUD
 ## plaque shows it; Golden Hour multiplies the experience of new crystals. Bot log: «BOT dm roll».
+## T-010: the boss shows the plaque UI_BOSS_INCOMING and its health bar; its death is the victory:
+## time and everything alive stop (the tree pauses, Main and the HUD keep running), the victory
+## panel shows the run time and the hero level, «Play again» works as after death (R / Enter).
+## Bot log: boss spawn, every broken shield (window), victory or the boss state at the end.
+## Debug: `-- --start-at=SECONDS` starts the run clock at SECONDS (e.g. 320 — the boss in 10 s).
 
 const LOCALES: PackedStringArray = ["en", "ru"]
 const DAMAGE_NUMBER_SCRIPT: GDScript = preload("res://game/spells/damage_number.gd")
@@ -41,6 +46,11 @@ const LEVEL_TARGET_SECONDS: Dictionary[int, float] = {
 var run_seed: int = 0
 
 var _game_over: bool = false
+## The boss is dead: the run is won (T-010).
+var _victory: bool = false
+## The boss of this run (null before it comes) and the run time it came, s.
+var _boss: BoneWarden = null
+var _boss_spawned_at: float = 0.0
 var _restarting: bool = false
 ## Bot mode: stand still, take the first card, print the log.
 var bot_mode: bool = false
@@ -100,6 +110,9 @@ func _ready() -> void:
 	_dm_roll.slots = _player.spell_slots
 	_dm_roll.rolled.connect(_on_dm_rolled)
 	_hud.dm_roll_banner.bind(_dm_roll)
+	var start_at: float = start_at_from_args(args)
+	if start_at > 0.0:
+		_spawner.skip_to(start_at)
 	if bot_mode:
 		print("BOT start seed=%d immortal=%s collect_all=%s" % [run_seed, str(immortal), str(collect_all)])
 
@@ -119,7 +132,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed(&"debug_learn_spell") and not get_tree().paused:
 		_player.spell_caster.learn_next_debug()
 		get_viewport().set_input_as_handled()
-	elif _game_over and event.is_action_pressed(&"play_again"):
+	elif is_run_over() and event.is_action_pressed(&"play_again"):
 		get_viewport().set_input_as_handled()
 		play_again()
 
@@ -135,6 +148,14 @@ static func seed_from_args(args: PackedStringArray, fallback: int) -> int:
 		if arg.begins_with("--seed=") and arg.trim_prefix("--seed=").is_valid_int():
 			return arg.trim_prefix("--seed=").to_int()
 	return fallback
+
+
+## --start-at=SECONDS from the user arguments (debug: start later in the run), otherwise 0.
+static func start_at_from_args(args: PackedStringArray) -> float:
+	for arg: String in args:
+		if arg.begins_with("--start-at=") and arg.trim_prefix("--start-at=").is_valid_float():
+			return arg.trim_prefix("--start-at=").to_float()
+	return 0.0
 
 
 ## Switches between English and Russian.
@@ -184,6 +205,15 @@ func is_game_over() -> bool:
 	return _game_over
 
 
+func is_victory() -> bool:
+	return _victory
+
+
+## Death or victory: «Play again» (R / Enter) starts a new run.
+func is_run_over() -> bool:
+	return _game_over or _victory
+
+
 ## Starts a new run: reloads the main scene (new seed, full health, timer 0:00).
 func play_again() -> void:
 	if _restarting:
@@ -193,10 +223,11 @@ func play_again() -> void:
 
 
 ## Shows a damage number over a point (T-004); synergy — orange (T-007).
-func show_damage_number(at: Vector2, amount: int, is_crit: bool, is_synergy: bool = false) -> DamageNumber:
+## T-010: blocked — a hit the boss shield took, a grey «0».
+func show_damage_number(at: Vector2, amount: int, is_crit: bool, is_synergy: bool = false, is_blocked: bool = false) -> DamageNumber:
 	var number: DamageNumber = DAMAGE_NUMBER_SCRIPT.new() as DamageNumber
 	number.position = at + Vector2(0.0, -DAMAGE_NUMBER_OFFSET)
-	number.setup(amount, is_crit, is_synergy)
+	number.setup(amount, is_crit, is_synergy, is_blocked)
 	_effects.add_child(number)
 	return number
 
@@ -259,6 +290,8 @@ func _log_bot_level(level: int, rewards: Array[Dictionary]) -> void:
 
 
 func _on_player_leveled_up(level: int, rewards: Array[Dictionary]) -> void:
+	if is_run_over():
+		return
 	_pending_levels.append({"level": level, "rewards": rewards})
 	if not is_choosing_level():
 		_show_next_level()
@@ -267,6 +300,8 @@ func _on_player_leveled_up(level: int, rewards: Array[Dictionary]) -> void:
 func _on_card_chosen(index: int) -> void:
 	if index >= 0 and index < _cards.size():
 		LevelUpChoices.apply(_cards[index], _player.spell_caster)
+	if _victory:
+		return  # the won run stays paused
 	_show_next_level()
 
 
@@ -283,10 +318,22 @@ func _on_enemy_spawned(enemy: Enemy) -> void:
 		_elite_spawned_at[enemy] = _spawner.run_time
 		if bot_mode:
 			print("BOT elite %s spawned at %.1f s hp %.0f" % [enemy.enemy_id, _spawner.run_time, enemy.max_health])
+	var boss: BoneWarden = enemy as BoneWarden
+	if boss != null:
+		_boss = boss
+		_boss_spawned_at = _spawner.run_time
+		_hud.show_boss_incoming(boss)
+		boss.shield_broken.connect(_on_boss_shield_broken)
+		if bot_mode:
+			print("BOT boss %s spawned at %.1f s hp %.0f level %d" % [
+				boss.enemy_id, _spawner.run_time, boss.max_health, _player.level,
+			])
 
 
 func _on_enemy_died(enemy: Enemy) -> void:
 	drop_xp_gem(enemy.global_position, enemy.xp)
+	if enemy == _boss:
+		win()
 	if _elite_spawned_at.has(enemy):
 		var spawned_at: float = _elite_spawned_at[enemy]
 		_elite_spawned_at.erase(enemy)
@@ -297,7 +344,34 @@ func _on_enemy_died(enemy: Enemy) -> void:
 
 
 func _on_enemy_damaged(enemy: Enemy, amount: int, is_crit: bool, style: Enemy.HitStyle) -> void:
-	show_damage_number(enemy.global_position, amount, is_crit, style == Enemy.HitStyle.SYNERGY)
+	show_damage_number(enemy.global_position, amount, is_crit, style == Enemy.HitStyle.SYNERGY,
+		style == Enemy.HitStyle.BLOCKED)
+
+
+func _on_boss_shield_broken(window_index: int) -> void:
+	if bot_mode:
+		print("BOT boss shield down %d at %.1f s (%.1f s after spawn) hp %.0f" % [
+			window_index, _spawner.run_time, _spawner.run_time - _boss_spawned_at, _boss.health,
+		])
+
+
+## The boss is dead (T-010): time and everything alive stop, the victory panel shows.
+## Nothing after death: a hero that fell first keeps the game over panel.
+func win() -> void:
+	if is_run_over():
+		return
+	_victory = true
+	_spawner.stop()
+	_player.spell_caster.active = false
+	_player.manual_caster.active = false
+	_pending_levels.clear()
+	get_tree().paused = true
+	_hud.show_victory(_spawner.run_time, _player.level)
+	if bot_mode:
+		var windows: int = _boss.windows_opened if is_instance_valid(_boss) else 0
+		print("BOT victory at %.1f s after %.1f s level %d windows %d" % [
+			_spawner.run_time, _spawner.run_time - _boss_spawned_at, _player.level, windows,
+		])
 
 
 func _on_player_died() -> void:
@@ -314,6 +388,10 @@ func _exit_tree() -> void:
 	Engine.time_scale = 1.0
 	if get_tree().paused:
 		get_tree().paused = false
+	if bot_mode and is_instance_valid(_boss) and not _victory:
+		print("BOT boss alive at end hp %.0f/%.0f windows %d totems standing %d" % [
+			_boss.health, _boss.max_health, _boss.windows_opened, _boss.totems_standing(),
+		])
 	if bot_mode:
 		print("BOT end at %.1f s level %d xp collected %d dropped %d alive %s" % [
 			_spawner.run_time, _player.level, _player.experience.total, _xp_dropped,
