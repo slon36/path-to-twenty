@@ -1,0 +1,122 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://game/ui/hud.gd" id="1_hud"]
+
+[node name="Hud" type="CanvasLayer"]
+script = ExtResource("1_hud")
+
+[node name="TitleLabel" type="Label" parent="."]
+unique_name_in_owner = true
+offset_left = 32.0
+offset_top = 24.0
+offset_right = 1032.0
+offset_bottom = 84.0
+auto_translate_mode = 2
+theme_override_font_sizes/font_size = 44
+
+[node name="HintLabel" type="Label" parent="."]
+unique_name_in_owner = true
+offset_left = 32.0
+offset_top = 92.0
+offset_right = 1032.0
+offset_bottom = 172.0
+auto_translate_mode = 2
+theme_override_font_sizes/font_size = 26
+
+[node name="TimeLabel" type="Label" parent="."]
+unique_name_in_owner = true
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -200.0
+offset_top = 24.0
+offset_right = 200.0
+offset_bottom = 84.0
+grow_horizontal = 2
+auto_translate_mode = 2
+theme_override_font_sizes/font_size = 44
+horizontal_alignment = 1
+
+[node name="HpLabel" type="Label" parent="."]
+unique_name_in_owner = true
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -532.0
+offset_top = 24.0
+offset_right = -32.0
+offset_bottom = 84.0
+grow_horizontal = 0
+auto_translate_mode = 2
+theme_override_font_sizes/font_size = 44
+horizontal_alignment = 2
+
+[node name="GameOver" type="Control" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Dim" type="ColorRect" parent="GameOver"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0, 0, 0, 0.55)
+
+[node name="Center" type="CenterContainer" parent="GameOver"]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Panel" type="PanelContainer" parent="GameOver/Center"]
+custom_minimum_size = Vector2(640, 0)
+layout_mode = 2
+
+[node name="Margin" type="MarginContainer" parent="GameOver/Center/Panel"]
+layout_mode = 2
+theme_override_constants/margin_left = 48
+theme_override_constants/margin_top = 40
+theme_override_constants/margin_right = 48
+theme_override_constants/margin_bottom = 40
+
+[node name="List" type="VBoxContainer" parent="GameOver/Center/Panel/Margin"]
+layout_mode = 2
+theme_override_constants/separation = 24
+
+[node name="GameOverLabel" type="Label" parent="GameOver/Center/Panel/Margin/List"]
+unique_name_in_owner = true
+layout_mode = 2
+auto_translate_mode = 2
+theme_override_font_sizes/font_size = 64
+horizontal_alignment = 1
+
+[node name="SurvivedLabel" type="Label" parent="GameOver/Center/Panel/Margin/List"]
+unique_name_in_owner = true
+layout_mode = 2
+auto_translate_mode = 2
+theme_override_font_sizes/font_size = 32
+horizontal_alignment = 1
+
+[node name="PlayAgainButton" type="Button" parent="GameOver/Center/Panel/Margin/List"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 72)
+layout_mode = 2
+auto_translate_mode = 2
+theme_override_font_sizes/font_size = 36
+
+[node name="PlayAgainHint" type="Label" parent="GameOver/Center/Panel/Margin/List"]
+unique_name_in_owner = true
+layout_mode = 2
+auto_translate_mode = 2
+theme_override_font_sizes/font_size = 22
+horizontal_alignment = 1
