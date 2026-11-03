@@ -7,8 +7,8 @@ extends Node2D
 ## game (Main keeps running with process_mode ALWAYS, the world children are PAUSABLE) and shows
 ## the level-up choice; several levels at once are shown one after another.
 ## Manual spells (T-006): keys 1 / 2 / 3 cast through the hero's ManualCaster, the HUD shows the
-## buttons and slots; F2 switches the cast die mode; a natural 20 on a cast is loud: hit-stop,
-## white flash, camera shake (and a sound in T-011).
+## buttons and slots; F2 switches the cast die mode; a natural 20 on a cast is loud (T-011: slow motion,
+## grey world, gold die, then flash, shake and sound).
 ## Fireball (T-007): its explosion shakes the camera harder than the natural 20 shake;
 ## synergy damage numbers are orange.
 ## Bot (T-005 step 9): user arguments `-- --bot [--seed=N]` — the hero stands still and always
@@ -24,20 +24,28 @@ extends Node2D
 ## panel shows the run time and the hero level, «Play again» works as after death (R / Enter).
 ## Bot log: boss spawn, every broken shield (window), victory or the boss state at the end.
 ## Debug: `-- --start-at=SECONDS` starts the run clock at SECONDS (e.g. 320 — the boss in 10 s).
+## T-011: sounds of the key events through the autoload Sound (play_sound); a natural 20 on a cast
+## (D-033) replaces the T-006 hit-stop: time ×natural_20_time_scale for natural_20_slow_seconds of
+## real time, the world goes grey (GreyLayer, a saturation shader over the whole screen), the cast
+## die and the spell effect stay gold on GoldLayer above it; then time snaps back with a flash,
+## a shake and the natural 20 sound. The run timer slows with everything else. No text.
+## A hit makes an enemy white (Enemy), a death — a burst of particles in its colour (DeathBurst);
+## a hurt hero turns red (Player) and the screen edges go red (Hud.hurt_edges).
 
 const LOCALES: PackedStringArray = ["en", "ru"]
 const DAMAGE_NUMBER_SCRIPT: GDScript = preload("res://game/spells/damage_number.gd")
 ## Damage number appears this high above the enemy centre, px.
 const DAMAGE_NUMBER_OFFSET: float = 20.0
 const XP_GEM_SCENE: PackedScene = preload("res://game/enemies/xp_gem.tscn")
+const DEATH_BURST_SCRIPT: GDScript = preload("res://game/enemies/death_burst.gd")
 ## Target time of each level from prototype.md §2, s (for the bot log only).
 const LEVEL_TARGET_SECONDS: Dictionary[int, float] = {
 	2: 20.0, 3: 45.0, 4: 75.0, 5: 110.0, 6: 150.0, 7: 195.0, 8: 240.0, 9: 285.0,
 }
 
-## Hit-stop of a natural 20 on a cast (prototype.md §8: 0.1 s): real seconds and the time scale.
-@export var hit_stop_seconds: float = 0.1
-@export var hit_stop_time_scale: float = 0.0
+## Slow motion of a natural 20 on a cast (D-033: ×0.2 for 0.4 s of real time).
+@export var natural_20_time_scale: float = 0.2
+@export var natural_20_slow_seconds: float = 0.4
 ## Fireball explosion shake (prototype.md §8; stronger than ShakeCamera's natural 20 shake 18 px).
 @export var fireball_shake_strength: float = 30.0
 @export var fireball_shake_seconds: float = 0.5
@@ -66,6 +74,10 @@ var _pending_levels: Array[Dictionary] = []
 var _cards: Array[Dictionary] = []
 ## Experience dropped by dead enemies this run (bot log: dropped vs collected).
 var _xp_dropped: int = 0
+## Slow motion of a natural 20 is running (T-011).
+var _slow_motion: bool = false
+## Real-time timer of the slow motion in progress (a new natural 20 restarts it).
+var _slow_timer: SceneTreeTimer = null
 
 @onready var _grid: Node2D = $Grid
 @onready var _player: Player = $Player
@@ -77,6 +89,8 @@ var _xp_dropped: int = 0
 @onready var _effects: Node2D = $Effects
 @onready var _hud: Hud = $Hud
 @onready var _camera: ShakeCamera = $Player/Camera
+@onready var _grey: ColorRect = $GreyLayer/Grey
+@onready var _gold_effects: Node2D = $GoldLayer/GoldEffects
 
 
 func _ready() -> void:
@@ -103,8 +117,12 @@ func _ready() -> void:
 	_hud.set_experience(0, _player.level, 0.0)
 	_hud.set_time(_spawner.run_time)
 	_player.manual_caster.effects = _effects
+	_player.manual_caster.set_gold_layer(_gold_effects)
 	_player.manual_caster.natural_20.connect(_on_natural_20)
 	_player.manual_caster.exploded.connect(_on_exploded)
+	_player.manual_caster.roll_started.connect(_on_roll_started)
+	_player.manual_caster.thunderwave_released.connect(_on_thunderwave_released)
+	_player.hurt.connect(_on_player_hurt)
 	_hud.cast_bar.bind(_player.manual_caster)
 	_dm_roll.spawner = _spawner
 	_dm_roll.slots = _player.spell_slots
@@ -171,34 +189,69 @@ func toggle_dice_mode() -> ManualCaster.DiceMode:
 	return mode
 
 
-## Stops time for hit_stop_seconds of real time (the timer ignores the time scale).
-func hit_stop() -> void:
-	Engine.time_scale = hit_stop_time_scale
-	get_tree().create_timer(hit_stop_seconds, true, false, true).timeout.connect(_end_hit_stop)
+## Plays a sound of the autoload Sound (T-011). Returns true when a voice started.
+func play_sound(id: StringName) -> bool:
+	return Sound.play(id)
 
 
-func is_hit_stopped() -> bool:
-	return Engine.time_scale < 1.0
+## Natural 20 on a cast (D-033): time ×natural_20_time_scale and a grey world for
+## natural_20_slow_seconds of real time (the timer ignores the time scale and the pause).
+## A natural 20 during the slow motion starts it again.
+func start_slow_motion() -> void:
+	_slow_motion = true
+	Engine.time_scale = natural_20_time_scale
+	_grey.visible = true
+	_slow_timer = get_tree().create_timer(natural_20_slow_seconds, true, false, true)
+	_slow_timer.timeout.connect(_on_slow_timer_timeout.bind(_slow_timer))
 
 
-func _end_hit_stop() -> void:
+func is_slow_motion() -> bool:
+	return _slow_motion
+
+
+func is_world_grey() -> bool:
+	return _grey.visible
+
+
+func _on_slow_timer_timeout(timer: SceneTreeTimer) -> void:
+	if timer == _slow_timer:
+		end_slow_motion()
+
+
+## Time snaps back: colour returns, flash, shake and the natural 20 sound («взрыв», D-033).
+func end_slow_motion() -> void:
+	if not _slow_motion:
+		return
+	_slow_motion = false
+	_slow_timer = null
 	Engine.time_scale = 1.0
+	_grey.visible = false
+	_hud.flash()
+	_camera.shake()
+	play_sound(&"natural_20")
 
 
 func _on_natural_20() -> void:
-	hit_stop()
-	_hud.flash()
-	_camera.shake()
-	_play_natural_20_sound()
+	start_slow_motion()
 
 
 func _on_exploded(_center: Vector2, _radius: float, _natural_20: bool) -> void:
 	_camera.shake(fireball_shake_strength, fireball_shake_seconds)
+	play_sound(&"fireball")
 
 
-## Sound of a natural 20 — T-011 (generated sounds, prototype.md §8).
-func _play_natural_20_sound() -> void:
-	pass
+func _on_roll_started(_spell_id: String) -> void:
+	play_sound(&"cast_roll")
+
+
+func _on_thunderwave_released(_center: Vector2, _radius: float, _natural_20: bool) -> void:
+	play_sound(&"thunderwave")
+
+
+func _on_player_hurt(_amount: int) -> void:
+	_hud.hurt_edges()
+	if not _player.is_dead():
+		play_sound(&"hero_hurt")
 
 
 func is_game_over() -> bool:
@@ -245,11 +298,26 @@ func drop_xp_gem(at: Vector2, amount: int) -> XpGem:
 		_player.add_xp.call_deferred(amount)
 		return null
 	var gem: XpGem = XP_GEM_SCENE.instantiate() as XpGem
+	gem.collected.connect(_on_gem_collected)
 	gem.amount = amount
 	gem.target = _player
 	gem.position = at
 	_pickups.add_child.call_deferred(gem)
 	return gem
+
+
+func _on_gem_collected(_amount: int) -> void:
+	play_sound(&"gem_pickup")
+
+
+## Burst of particles in the enemy colour where it died (T-011). Returns it (for tests).
+## Added deferred: enemies die inside physics callbacks.
+func spawn_death_burst(at: Vector2, color: Color, enemy_radius: float) -> DeathBurst:
+	var burst: DeathBurst = DEATH_BURST_SCRIPT.new() as DeathBurst
+	burst.position = at
+	burst.setup(color, enemy_radius)
+	_effects.add_child.call_deferred(burst)
+	return burst
 
 
 func is_choosing_level() -> bool:
@@ -292,6 +360,7 @@ func _log_bot_level(level: int, rewards: Array[Dictionary]) -> void:
 func _on_player_leveled_up(level: int, rewards: Array[Dictionary]) -> void:
 	if is_run_over():
 		return
+	play_sound(&"level_up")
 	_pending_levels.append({"level": level, "rewards": rewards})
 	if not is_choosing_level():
 		_show_next_level()
@@ -306,6 +375,7 @@ func _on_card_chosen(index: int) -> void:
 
 
 func _on_dm_rolled(face: int, event_id: String) -> void:
+	play_sound(&"dm_roll")
 	if bot_mode:
 		print("BOT dm roll %d %s at %.1f s" % [face, event_id, _spawner.run_time])
 
@@ -314,6 +384,7 @@ func _on_enemy_spawned(enemy: Enemy) -> void:
 	enemy.damaged.connect(_on_enemy_damaged)
 	enemy.died.connect(_on_enemy_died)
 	if enemy.role == "elite":
+		play_sound(&"ogre_spawn")
 		_hud.show_elite_incoming()
 		_elite_spawned_at[enemy] = _spawner.run_time
 		if bot_mode:
@@ -322,6 +393,7 @@ func _on_enemy_spawned(enemy: Enemy) -> void:
 	if boss != null:
 		_boss = boss
 		_boss_spawned_at = _spawner.run_time
+		play_sound(&"boss_spawn")
 		_hud.show_boss_incoming(boss)
 		boss.shield_broken.connect(_on_boss_shield_broken)
 		if bot_mode:
@@ -332,6 +404,8 @@ func _on_enemy_spawned(enemy: Enemy) -> void:
 
 func _on_enemy_died(enemy: Enemy) -> void:
 	drop_xp_gem(enemy.global_position, enemy.xp)
+	spawn_death_burst(enemy.global_position, enemy.burst_color(), enemy.radius)
+	play_sound(&"enemy_death")
 	if enemy == _boss:
 		win()
 	if _elite_spawned_at.has(enemy):
@@ -344,6 +418,7 @@ func _on_enemy_died(enemy: Enemy) -> void:
 
 
 func _on_enemy_damaged(enemy: Enemy, amount: int, is_crit: bool, style: Enemy.HitStyle) -> void:
+	play_sound(&"crit" if is_crit else &"hit")
 	show_damage_number(enemy.global_position, amount, is_crit, style == Enemy.HitStyle.SYNERGY,
 		style == Enemy.HitStyle.BLOCKED)
 
@@ -366,6 +441,7 @@ func win() -> void:
 	_player.manual_caster.active = false
 	_pending_levels.clear()
 	get_tree().paused = true
+	play_sound(&"victory")
 	_hud.show_victory(_spawner.run_time, _player.level)
 	if bot_mode:
 		var windows: int = _boss.windows_opened if is_instance_valid(_boss) else 0
@@ -379,6 +455,7 @@ func _on_player_died() -> void:
 	_spawner.stop()
 	_player.spell_caster.active = false
 	_player.manual_caster.active = false
+	play_sound(&"hero_death")
 	_hud.show_game_over(_spawner.run_time)
 	if bot_mode:
 		print("BOT died at %.1f s level %d" % [_spawner.run_time, _player.level])
