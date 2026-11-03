@@ -3,13 +3,24 @@ extends CanvasLayer
 ## Battle HUD (T-003): title and hints (T-001), hero health, run timer m:ss,
 ## game over panel with survived time and «Play again». All texts through tr().
 ## T-005: experience bar, «Lv. N» and the level-up panel (LevelUpPanel).
+## T-006: manual spell buttons with slots (CastBar), cast die mode notice for 2 s (F2),
+## white screen flash on a natural 20.
 
 signal play_again_pressed
+
+## Seconds the dice mode notice stays (T-006: 2 s).
+@export var dice_mode_seconds: float = 2.0
+## White flash of a natural 20: start alpha and fade time (prototype.md §8).
+@export var flash_alpha: float = 0.8
+@export var flash_seconds: float = 0.3
 
 var _health: int = 0
 var _max_health: int = 0
 var _survived_seconds: float = 0.0
 var _level: int = 1
+var _dice_mode: ManualCaster.DiceMode = ManualCaster.DiceMode.UP_ONLY
+var _dice_mode_left: float = 0.0
+var _flash_left: float = 0.0
 
 @onready var _title_label: Label = %TitleLabel
 @onready var _hint_label: Label = %HintLabel
@@ -23,6 +34,9 @@ var _level: int = 1
 @onready var _xp_bar: ProgressBar = %XpBar
 @onready var _level_label: Label = %LevelLabel
 @onready var level_up_panel: LevelUpPanel = %LevelUpPanel
+@onready var cast_bar: CastBar = %CastBar
+@onready var _dice_mode_label: Label = %DiceModeLabel
+@onready var _flash: ColorRect = %Flash
 
 
 func _ready() -> void:
@@ -30,6 +44,10 @@ func _ready() -> void:
 	_play_again_button.pressed.connect(play_again_pressed.emit)
 	set_time(0.0)
 	_update_texts()
+
+
+func _process(delta: float) -> void:
+	advance(delta)
 
 
 func _notification(what: int) -> void:
@@ -79,16 +97,57 @@ func is_game_over_shown() -> bool:
 	return _game_over.visible
 
 
+## Shows «Cast die: only up» / «both ways» for dice_mode_seconds (F2, T-006).
+func show_dice_mode(mode: ManualCaster.DiceMode) -> void:
+	_dice_mode = mode
+	_dice_mode_left = dice_mode_seconds
+	_dice_mode_label.text = dice_mode_text()
+	_dice_mode_label.visible = true
+
+
+func dice_mode_text() -> String:
+	return tr("UI_DICE_MODE_CHANGED") % tr(ManualCaster.dice_mode_key(_dice_mode))
+
+
+func is_dice_mode_shown() -> bool:
+	return _dice_mode_label.visible
+
+
+## White screen flash (natural 20 on a cast, prototype.md §8).
+func flash() -> void:
+	_flash_left = flash_seconds
+	_flash.color = Color(1.0, 1.0, 1.0, flash_alpha)
+	_flash.visible = true
+
+
+func is_flashing() -> bool:
+	return _flash.visible
+
+
+## Ticks the notice and the flash (scaled time: the flash holds during the hit-stop).
+func advance(delta: float) -> void:
+	if _dice_mode_left > 0.0:
+		_dice_mode_left -= delta
+		if _dice_mode_left <= 0.0:
+			_dice_mode_label.visible = false
+	if _flash_left > 0.0:
+		_flash_left -= delta
+		_flash.color.a = flash_alpha * clampf(_flash_left / flash_seconds, 0.0, 1.0)
+		if _flash_left <= 0.0:
+			_flash.visible = false
+
+
 func hp_text() -> String:
 	return tr("UI_HP") % [_health, _max_health]
 
 
 func _update_texts() -> void:
 	_title_label.text = tr("GAME_TITLE")
-	_hint_label.text = tr("UI_HINT_MOVE") + "\n" + tr("UI_HINT_LANGUAGE")
+	_hint_label.text = tr("UI_HINT_MOVE") + "\n" + tr("UI_HINT_LANGUAGE") + "\n" + tr("UI_HINT_DICE_MODE")
 	_hp_label.text = hp_text()
 	_level_label.text = level_text()
 	_game_over_label.text = tr("UI_GAME_OVER")
 	_survived_label.text = tr("UI_TIME_SURVIVED") % format_time(_survived_seconds)
 	_play_again_button.text = tr("UI_PLAY_AGAIN")
 	_play_again_hint.text = tr("UI_HINT_PLAY_AGAIN")
+	_dice_mode_label.text = dice_mode_text()

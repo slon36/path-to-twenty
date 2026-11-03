@@ -6,6 +6,9 @@ extends Node2D
 ## Levels (T-005): a dead enemy drops an experience crystal into Pickups; a new level pauses the
 ## game (Main keeps running with process_mode ALWAYS, the world children are PAUSABLE) and shows
 ## the level-up choice; several levels at once are shown one after another.
+## Manual spells (T-006): keys 1 / 2 / 3 cast through the hero's ManualCaster, the HUD shows the
+## buttons and slots; F2 switches the cast die mode; a natural 20 on a cast is loud: hit-stop,
+## white flash, camera shake (and a sound in T-011).
 ## Bot (T-005 step 9): user arguments `-- --bot [--seed=N]` — the hero stands still and always
 ## takes the first card; level times and the death time are printed with the prefix "BOT".
 
@@ -18,6 +21,10 @@ const XP_GEM_SCENE: PackedScene = preload("res://game/enemies/xp_gem.tscn")
 const LEVEL_TARGET_SECONDS: Dictionary[int, float] = {
 	2: 20.0, 3: 45.0, 4: 75.0, 5: 110.0, 6: 150.0, 7: 195.0, 8: 240.0, 9: 285.0,
 }
+
+## Hit-stop of a natural 20 on a cast (prototype.md §8: 0.1 s): real seconds and the time scale.
+@export var hit_stop_seconds: float = 0.1
+@export var hit_stop_time_scale: float = 0.0
 
 ## Seed of this run's Dice (from the system time).
 var run_seed: int = 0
@@ -40,6 +47,7 @@ var _xp_dropped: int = 0
 @onready var _pickups: Node2D = $Pickups
 @onready var _effects: Node2D = $Effects
 @onready var _hud: Hud = $Hud
+@onready var _camera: ShakeCamera = $Player/Camera
 
 
 func _ready() -> void:
@@ -61,6 +69,9 @@ func _ready() -> void:
 	_player.reset_health()
 	_hud.set_experience(0, _player.level, 0.0)
 	_hud.set_time(_spawner.run_time)
+	_player.manual_caster.effects = _effects
+	_player.manual_caster.natural_20.connect(_on_natural_20)
+	_hud.cast_bar.bind(_player.manual_caster)
 	if bot_mode:
 		print("BOT start seed=%d" % run_seed)
 
@@ -73,6 +84,9 @@ func _process(_delta: float) -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"toggle_language"):
 		toggle_language()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(&"toggle_dice_mode"):
+		toggle_dice_mode()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"debug_learn_spell") and not get_tree().paused:
 		_player.spell_caster.learn_next_debug()
@@ -99,6 +113,39 @@ static func seed_from_args(args: PackedStringArray, fallback: int) -> int:
 func toggle_language() -> void:
 	var is_russian: bool = TranslationServer.get_locale().begins_with("ru")
 	TranslationServer.set_locale(LOCALES[0] if is_russian else LOCALES[1])
+
+
+## F2: switches the cast die mode and shows its name for 2 s (T-006, prototype.md §5).
+func toggle_dice_mode() -> ManualCaster.DiceMode:
+	var mode: ManualCaster.DiceMode = _player.manual_caster.toggle_dice_mode()
+	_hud.show_dice_mode(mode)
+	return mode
+
+
+## Stops time for hit_stop_seconds of real time (the timer ignores the time scale).
+func hit_stop() -> void:
+	Engine.time_scale = hit_stop_time_scale
+	get_tree().create_timer(hit_stop_seconds, true, false, true).timeout.connect(_end_hit_stop)
+
+
+func is_hit_stopped() -> bool:
+	return Engine.time_scale < 1.0
+
+
+func _end_hit_stop() -> void:
+	Engine.time_scale = 1.0
+
+
+func _on_natural_20() -> void:
+	hit_stop()
+	_hud.flash()
+	_camera.shake()
+	_play_natural_20_sound()
+
+
+## Sound of a natural 20 — T-011 (generated sounds, prototype.md §8).
+func _play_natural_20_sound() -> void:
+	pass
 
 
 func is_game_over() -> bool:
@@ -202,12 +249,14 @@ func _on_player_died() -> void:
 	_game_over = true
 	_spawner.stop()
 	_player.spell_caster.active = false
+	_player.manual_caster.active = false
 	_hud.show_game_over(_spawner.run_time)
 	if bot_mode:
 		print("BOT died at %.1f s level %d" % [_spawner.run_time, _player.level])
 
 
 func _exit_tree() -> void:
+	Engine.time_scale = 1.0
 	if get_tree().paused:
 		get_tree().paused = false
 	if bot_mode:
