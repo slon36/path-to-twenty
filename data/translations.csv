@@ -55,3 +55,4 @@ UI_DICE_MODE_UP,only up,только вверх
 UI_DICE_MODE_BOTH,both ways,в обе стороны
 UI_CAST_FROM_LEVEL,from Lv. %d,с %d ур.
 UI_CAST_FIZZLE,fizzle!,пшик!
+UI_ELITE_INCOMING,An ogre approaches!,Приближается огр!

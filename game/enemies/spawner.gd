@@ -3,10 +3,21 @@ extends Node2D
 ## Run clock and enemy spawning (T-003, prototype.md §6 «Появление»).
 ## Enemies appear on a ring around the hero, beyond the screen edge. Each enemy from spawn_ids
 ## comes in from its first_minute (data/enemies.csv). Alive enemies are capped (conventions.md §8).
+## T-008: column spawn — stream: rats by the swarm curve, other roles one every other_interval
+## starting right at their first_minute; once: a single enemy exactly at first_minute (the ogre).
+## A once enemy comes even at the cap (one extra body) — the elite must not be skipped.
+## Roles with their own behaviour have their own scene (SCENES); archers get attacks_parent.
 
 signal enemy_spawned(enemy: Enemy)
 
 const ENEMY_SCENE: PackedScene = preload("res://game/enemies/enemy.tscn")
+## Enemies with their own behaviour script; the rest use ENEMY_SCENE.
+const SCENES: Dictionary[String, PackedScene] = {
+	"goblin_archer": preload("res://game/enemies/goblin_archer.tscn"),
+	"ogre": preload("res://game/enemies/ogre.tscn"),
+}
+const SPAWN_STREAM: String = "stream"
+const SPAWN_ONCE: String = "once"
 ## Ring radius around the hero, px (prototype.md §6: 1100 px, beyond a 1920×1080 screen).
 @export var spawn_radius: float = 1100.0
 ## Swarm (giant rat) interval at 0:00, s (prototype.md §6).
@@ -20,15 +31,21 @@ const ENEMY_SCENE: PackedScene = preload("res://game/enemies/enemy.tscn")
 ## Alive enemies at most (prototype.md §6, conventions.md §8).
 @export var max_alive: int = 150
 ## Enemies this spawner uses; each starts at its first_minute from enemies.csv.
-## T-003: only giant_rat.
-@export var spawn_ids: PackedStringArray = ["giant_rat"]
+## T-008: all four roles and the ogre; the boss bone_warden comes in T-010.
+@export var spawn_ids: PackedStringArray = ["giant_rat", "wolf", "goblin_archer", "zombie", "ogre"]
 
 var target: Player = null
+## Node for enemy arrows (Main/EnemyAttacks); handed to every archer.
+var attacks_parent: Node = null
 ## Seconds since the run started. Stops when the run stops.
 var run_time: float = 0.0
 var running: bool = true
 
 var _timers: Dictionary[String, float] = {}
+## Stream of other roles: run time of the next enemy, s.
+var _next_at: Dictionary[String, float] = {}
+## once enemies that have already come.
+var _spawned_once: Dictionary[String, bool] = {}
 var _alive: Array[Enemy] = []
 
 
@@ -47,12 +64,39 @@ func advance(delta: float) -> void:
 		return
 	run_time += delta
 	for id: String in available_ids(run_time / 60.0):
-		var timer: float = _timers.get(id, 0.0) + delta
-		var interval: float = interval_for(id, run_time)
-		while timer >= interval:
-			timer -= interval
-			spawn(id)
-		_timers[id] = timer
+		var row: Dictionary = Data.enemies[id]
+		if spawn_kind(id) == SPAWN_ONCE:
+			if not _spawned_once.get(id, false):
+				_spawned_once[id] = true
+				spawn(id, true)
+		elif row["role"] == "swarm":
+			var timer: float = _timers.get(id, 0.0) + delta
+			var interval: float = interval_for(id, run_time)
+			while timer >= interval:
+				timer -= interval
+				spawn(id)
+			_timers[id] = timer
+		else:
+			var next_at: float = _next_at.get(id, start_seconds(id))
+			while run_time + Enemy.TIME_EPSILON >= next_at:
+				next_at += interval_for(id, run_time)
+				spawn(id)
+			_next_at[id] = next_at
+
+
+## Column spawn: "stream" or "once" (an empty value counts as stream).
+static func spawn_kind(id: String) -> String:
+	var kind: String = Data.enemies.get(id, {}).get("spawn", SPAWN_STREAM)
+	return SPAWN_ONCE if kind == SPAWN_ONCE else SPAWN_STREAM
+
+
+## Run time an enemy starts coming, s (first_minute × 60).
+static func start_seconds(id: String) -> float:
+	return float(Data.enemies.get(id, {}).get("first_minute", "0")) * 60.0
+
+
+func has_spawned_once(id: String) -> bool:
+	return _spawned_once.get(id, false)
 
 
 ## Ids from spawn_ids whose first_minute has come.
@@ -63,7 +107,7 @@ func available_ids(run_minutes: float) -> PackedStringArray:
 		if not enemies.has(id):
 			push_error("Spawner: unknown enemy id '%s'" % id)
 			continue
-		if float(enemies[id]["first_minute"]) <= run_minutes:
+		if float(enemies[id]["first_minute"]) * 60.0 <= run_minutes * 60.0 + Enemy.TIME_EPSILON:
 			result.append(id)
 	return result
 
@@ -82,15 +126,19 @@ func swarm_interval(seconds: float) -> float:
 	return lerpf(swarm_interval_start, swarm_interval_end, t)
 
 
-## Spawns one enemy on the ring at a random angle. Returns null at the cap or for a bad id.
-func spawn(id: String) -> Enemy:
-	if _alive.size() >= max_alive:
+## Spawns one enemy on the ring at a random angle. Returns null at the cap (unless ignore_cap)
+## or for a bad id.
+func spawn(id: String, ignore_cap: bool = false) -> Enemy:
+	if _alive.size() >= max_alive and not ignore_cap:
 		return null
-	var enemy: Enemy = ENEMY_SCENE.instantiate() as Enemy
+	var enemy: Enemy = (SCENES.get(id, ENEMY_SCENE) as PackedScene).instantiate() as Enemy
 	if not enemy.setup(id, run_time / 60.0):
 		enemy.free()
 		return null
 	enemy.target = target
+	var archer: GoblinArcher = enemy as GoblinArcher
+	if archer != null:
+		archer.attacks_parent = attacks_parent
 	var center: Vector2 = target.global_position if is_instance_valid(target) else global_position
 	enemy.position = to_local(ring_point(center, spawn_radius, random_angle()))
 	enemy.died.connect(_on_enemy_died)

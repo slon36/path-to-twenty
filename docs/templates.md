@@ -47,7 +47,9 @@ save (none|DEX|CON|WIS…), condition, upgrades (через ;), synergy, source 
 Колонки:
 `id, name_en, name_ru, role (swarm|fast|ranged|tank|exploder|summoner|elite|boss|special),
 hp_base, hp_growth_per_min, speed, damage, attack_pattern, ac, save_bonus,
-first_minute, teaches, xp, source (SRD|own), numbers_from, status`
+first_minute, spawn (stream|once), teaches, xp, source (SRD|own), numbers_from, status`
+- spawn — как враг появляется: stream — поток с минуты first_minute (крыса по кривой интервала,
+  остальные по 1 каждые 4 с); once — один раз ровно в first_minute (элита, босс). (T-008)
 - xp — опыт за убийство (кристалл); у босса 0 — забег после него заканчивается.
 - hp_base — здоровье на старте забега (0:00); здоровье = hp_base × (1 + hp_growth_per_min) ^ минуты.
   (До T-004 колонка называлась hp_at_min1 — имя было неточным.)

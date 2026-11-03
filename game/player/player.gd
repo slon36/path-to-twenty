@@ -6,6 +6,7 @@ extends CharacterBody2D
 ## +6 health per level, special rewards at levels 3, 4 and 5.
 ## T-006: spell slots (child SpellSlots) and manual spells on keys 1 / 2 / 3 (child ManualCaster);
 ## remembers the last moving direction for Misty Step.
+## T-008: immortal (bot flag --immortal, measuring runs only) — damage does not lower health.
 
 signal health_changed(current: int, maximum: int)
 signal died
@@ -40,6 +41,8 @@ const RUIN_DAMAGE_TYPES: PackedStringArray = ["fire", "lightning"]
 @export var ruin_damage_bonus: int = 2
 
 var health: int = 0
+## Bot flag --immortal (T-008): take_damage changes nothing. False in a normal game.
+var immortal: bool = false
 var level: int = 1
 ## Subclass id, "" before SUBCLASS_LEVEL (prototype.md §2: ruin).
 var subclass: String = ""
@@ -96,9 +99,9 @@ static func compute_velocity(direction: Vector2, speed: float) -> Vector2:
 	return direction.limit_length(1.0) * speed
 
 
-## Lowers health by amount; at 0 emits died once. A dead hero takes no more damage.
+## Lowers health by amount; at 0 emits died once. A dead or immortal hero takes no more damage.
 func take_damage(amount: int) -> void:
-	if is_dead() or amount <= 0:
+	if is_dead() or amount <= 0 or immortal:
 		return
 	health = maxi(health - amount, 0)
 	health_changed.emit(health, max_health)

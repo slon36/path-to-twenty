@@ -16,7 +16,7 @@ const SPELL_COLUMNS: PackedStringArray = [
 ]
 const ENEMY_COLUMNS: PackedStringArray = [
 	"id", "name_en", "name_ru", "role", "hp_base", "hp_growth_per_min", "speed", "damage",
-	"attack_pattern", "ac", "save_bonus", "first_minute", "xp", "teaches", "source",
+	"attack_pattern", "ac", "save_bonus", "first_minute", "spawn", "xp", "teaches", "source",
 	"numbers_from", "status",
 ]
 

@@ -107,7 +107,7 @@ func test_missing_column_is_reported() -> void:
 	file.close()
 	var result: Array = []
 	await assert_error(func() -> void: result.append(GAME_DATA_SCRIPT.load_table(BROKEN_PATH, GAME_DATA_SCRIPT.ENEMY_COLUMNS))) \
-		.is_push_error("GameData: %s is missing columns: role, hp_base, hp_growth_per_min, speed, damage, attack_pattern, ac, save_bonus, first_minute, xp, teaches, source, numbers_from, status" % BROKEN_PATH)
+		.is_push_error("GameData: %s is missing columns: role, hp_base, hp_growth_per_min, speed, damage, attack_pattern, ac, save_bonus, first_minute, spawn, xp, teaches, source, numbers_from, status" % BROKEN_PATH)
 	assert_int(result.size()).is_equal(1)
 	assert_bool((result[0] as Dictionary).is_empty()).is_true()
 
