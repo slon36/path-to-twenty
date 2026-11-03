@@ -5,6 +5,8 @@ extends Area2D
 ## Straight: flies in a fixed direction and hits the first enemy it touches.
 ## Homing (Magic Missile): flies straight at its target every frame and always reaches it;
 ## if the target dies on the way, takes the nearest living enemy (prototype.md §4).
+## T-007: Scorching Ray rays are homing too (each to its own target) but can crit;
+## they set the enemy Burning on hit.
 
 signal hit(enemy: Enemy, amount: int, is_crit: bool)
 
@@ -22,6 +24,9 @@ var can_crit: bool = true
 ## Slowed applied on hit (Ray of Frost): fraction and seconds; 0 — none.
 var slow_fraction: float = 0.0
 var slow_seconds: float = 0.0
+## Burning applied on hit (Scorching Ray): damage per second and seconds; 0 — none.
+var burning_damage: int = 0
+var burning_seconds: float = 0.0
 var color: Color = Color.WHITE
 
 var _age: float = 0.0
@@ -67,6 +72,8 @@ func strike(enemy: Enemy) -> void:
 	var result: Dictionary = damage.roll_hit(can_crit)
 	if slow_fraction > 0.0:
 		enemy.apply_slow(slow_fraction, slow_seconds)
+	if burning_damage > 0:
+		enemy.apply_burning(burning_damage, burning_seconds)
 	enemy.take_damage(result["amount"], result["is_crit"])
 	hit.emit(enemy, result["amount"], result["is_crit"])
 	queue_free()

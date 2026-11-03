@@ -141,10 +141,11 @@ func test_spell_params_are_parsed() -> void:
 	var missile: Dictionary = Data.spells["magic_missile"]["params"]
 	assert_dict(missile).is_equal({"homing": true, "projectile_speed": 450})
 	assert_bool(missile["homing"] is bool).is_true()
-	assert_dict(Data.spells["thunderwave"]["params"]).is_equal({"knockback_px": 150})
+	assert_dict(Data.spells["thunderwave"]["params"]).is_equal({"knockback_px": 150, "synergy_burning_dice": "2d6"})
 	assert_dict(Data.spells["misty_step"]["params"]).is_equal({"teleport_px": 200})
-	for id: String in ["scorching_ray", "fireball"]:
-		assert_dict(Data.spells[id]["params"]).is_empty()
+	assert_dict(Data.spells["scorching_ray"]["params"]).is_equal(
+		{"projectile_speed": 900, "spread_targets": true, "burning_dps": 1, "burning_s": 3})
+	assert_dict(Data.spells["fireball"]["params"]).is_equal({"target_range_px": 500, "travel_s": 0.25})
 
 
 func test_parse_params_value_types() -> void:

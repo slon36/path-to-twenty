@@ -2,13 +2,19 @@ class_name ManualCaster
 extends Node2D
 ## Manual spells of the hero on keys 1 / 2 / 3 (T-006, prototype.md §4, §5, D-016, D-028).
 ## Button 1 — Thunderwave (circle 1), 2 — Misty Step (circle 2, from level 3),
-## 3 — Fireball (circle 3, from level 5; the spell itself is T-007, the button says «soon»).
+## 3 — Fireball (circle 3, from level 5; T-007).
 ## A button opens with its circle of slots (SpellSlots.unlock_levels). A cast spends a slot;
 ## without a slot nothing happens and the HUD button blinks red (cast_failed).
 ## A spell with damage rolls a d20 in plain sight (CastDie over the hero, roll_seconds),
 ## the effect lands when the face is revealed; the game is not paused.
 ## Cast die modes (prototype.md §5, F2): «only up» — 11–19 ×1.1; «both ways» — 1 ×0.5 «fizzle»;
 ## natural 20 — dice ×2 in both. The mode is kept between runs of one session (static).
+## T-007: Fireball aims at the densest crowd (the enemy within target_range_px of the hero with
+## the most neighbours in the blast radius); no enemy in range — no cast, no slot spent.
+## After the die the fire mote flies travel_s to the point and explodes (DEX save, half on success);
+## the explosion asks for a strong camera shake (exploded). Saving throw bonus — Enemy.save_bonus.
+## Synergy (D-031): Thunderwave on a Burning enemy always adds synergy_burning_dice fire damage,
+## shown as a separate orange number.
 
 signal spell_cast(spell_id: String)
 ## A cast did not happen: button 0..2 and the reason (Result).
@@ -18,15 +24,16 @@ signal roll_revealed(face: int, mode: DiceMode)
 ## Natural 20 on a manual cast: the main scene makes it loud (prototype.md §8).
 signal natural_20
 signal dice_mode_changed(mode: DiceMode)
+## Fireball exploded at center (the main scene shakes the camera, prototype.md §8).
+signal exploded(center: Vector2, radius: float, natural_20: bool)
 
-enum Result { CAST, INACTIVE, LOCKED, NOT_READY, NO_SLOT, BUSY }
+## NO_TARGET — Fireball with no enemy in range (T-007): nothing spent.
+enum Result { CAST, INACTIVE, LOCKED, NO_TARGET, NO_SLOT, BUSY }
 enum DiceMode { UP_ONLY, BOTH_WAYS }
 
 ## Spell of each button (prototype.md §4: manual 6–8).
 const BUTTON_SPELLS: PackedStringArray = ["thunderwave", "misty_step", "fireball"]
 const BUTTON_ACTIONS: Array[StringName] = [&"cast_1", &"cast_2", &"cast_3"]
-## Manual spells with behaviour in this build; Fireball comes in T-007.
-const READY_SPELLS: PackedStringArray = ["thunderwave", "misty_step"]
 ## Translation key of each dice mode name.
 const DICE_MODE_KEYS: Dictionary[int, String] = {
 	DiceMode.UP_ONLY: "UI_DICE_MODE_UP",
@@ -56,6 +63,12 @@ static var dice_mode: DiceMode = DiceMode.UP_ONLY
 @export var wave_start: float = 0.2
 @export var trail_seconds: float = 0.45
 @export var trail_color: Color = Color(0.75, 0.85, 1.0, 0.55)
+## Fireball explosion looks (T-007): time, fill opacity; on a natural 20 an extra outer ring
+## grows to natural_20_blast_scale × radius («взрыв крупнее»; the damage radius stays the same).
+@export var blast_seconds: float = 0.45
+@export var blast_fill_alpha: float = 0.5
+@export var natural_20_blast_scale: float = 1.5
+@export var natural_20_blast_color: Color = Color(1.0, 0.95, 0.6, 0.9)
 
 ## Hero, damage numbers source and slots — set by Player.setup through setup().
 var hero: Player = null
@@ -69,6 +82,8 @@ var active: bool = true
 ## Roll in progress: {"spell_id", "face", "mode", "left"}; empty when none.
 var _pending: Dictionary = {}
 var _die: CastDie = null
+## Fireballs in flight: {"face", "mode", "from", "to", "left", "time", "node"}.
+var _shots: Array[Dictionary] = []
 
 
 func _ready() -> void:
@@ -103,7 +118,7 @@ func set_hero_level(level: int) -> void:
 	slots.set_hero_level(level)
 	for i: int in BUTTON_SPELLS.size():
 		var id: String = BUTTON_SPELLS[i]
-		if is_unlocked(i) and READY_SPELLS.has(id) and spell_caster.base_damage(id) != null:
+		if is_unlocked(i) and spell_caster.base_damage(id) != null:
 			spell_caster.learn_manual(id)
 
 
@@ -118,11 +133,6 @@ func unlock_level(button: int) -> int:
 
 func is_unlocked(button: int) -> bool:
 	return hero != null and hero.level >= unlock_level(button)
-
-
-## True when the button's spell exists in this build (Fireball — T-007).
-static func is_implemented(button: int) -> bool:
-	return READY_SPELLS.has(BUTTON_SPELLS[button])
 
 
 func is_rolling() -> bool:
@@ -143,17 +153,17 @@ func try_cast(button: int) -> Result:
 	var reason: Result = Result.CAST
 	if not is_unlocked(button):
 		reason = Result.LOCKED
-	elif not is_implemented(button):
-		reason = Result.NOT_READY
 	elif spell_caster.base_damage(id) != null and is_rolling():
 		return Result.BUSY  # one die at a time; no blink, the die is already on screen
+	elif id == "fireball" and fireball_target(hero.global_position) == null:
+		reason = Result.NO_TARGET
 	elif not slots.spend(circle_of(button), int(Data.spells[id]["slot_cost"])):
 		reason = Result.NO_SLOT
 	if reason != Result.CAST:
 		cast_failed.emit(button, reason)
 		return reason
 	match id:
-		"thunderwave":
+		"thunderwave", "fireball":
 			_start_roll(id)
 		"misty_step":
 			misty_step()
@@ -161,8 +171,9 @@ func try_cast(button: int) -> Result:
 	return Result.CAST
 
 
-## Ticks the cast die; at the end of the roll the effect lands.
+## Ticks the cast die (at the end of the roll the effect lands) and the Fireballs in flight.
 func advance(delta: float) -> void:
+	_advance_shots(delta)
 	if _pending.is_empty():
 		return
 	_pending["left"] = float(_pending["left"]) - delta
@@ -184,8 +195,14 @@ func finish_roll() -> void:
 		natural_20.emit()
 	if not active or hero == null or hero.is_dead():
 		return
-	if pending["spell_id"] == "thunderwave":
-		thunderwave(face, mode, hero.global_position)
+	match pending["spell_id"]:
+		"thunderwave":
+			thunderwave(face, mode, hero.global_position)
+		"fireball":
+			# The crowd moved while the die rolled: aim again; nobody left — the old point.
+			var target: Enemy = fireball_target(hero.global_position)
+			var point: Vector2 = target.global_position if target != null else pending["point"]
+			launch_fireball(face, mode, hero.global_position, point)
 
 
 # --- Cast die ---------------------------------------------------------------------------------
@@ -240,44 +257,146 @@ func save_dc() -> int:
 	return hero.spell_save_dc()
 
 
-## Saving throw bonus of an enemy (column save_bonus of data/enemies.csv).
-static func save_bonus(enemy: Enemy) -> int:
-	return int(Data.enemies.get(enemy.enemy_id, {}).get("save_bonus", "0"))
-
-
 ## Living enemies whose circle touches a circle around center.
 func enemies_in_radius(center: Vector2, radius: float) -> Array[Enemy]:
-	var result: Array[Enemy] = []
-	for node: Node in get_tree().get_nodes_in_group(Enemy.GROUP):
-		var enemy: Enemy = node as Enemy
-		if enemy == null or enemy.is_dead() or not enemy.is_inside_tree():
-			continue
-		var reach: float = radius + enemy.radius
-		if center.distance_squared_to(enemy.global_position) <= reach * reach:
-			result.append(enemy)
-	return result
+	return Enemy.in_radius(get_tree(), center, radius)
 
 
 ## Thunderwave (prototype.md §4): damage is rolled once; every enemy in the circle makes
 ## a saving throw (d20 + save_bonus ≥ DC — half damage) and is knocked back by knockback_px.
-## Returns [{"enemy", "save", "saved", "amount"}] in hit order (for tests).
+## Synergy (D-031): an enemy that was Burning also takes synergy_burning_dice fire damage
+## (rolled once per cast, no save, always) as a separate orange number.
+## Returns [{"enemy", "save", "saved", "amount", "synergy"}] in hit order (for tests).
 func thunderwave(face: int, mode: DiceMode, center: Vector2) -> Array[Dictionary]:
 	var id: String = "thunderwave"
+	var row: Dictionary = Data.spells[id]
+	var params: Dictionary = row["params"]
+	var radius: float = spell_caster.radius_for(id)
+	var amount: int = roll_damage(spell_caster.damage_for(id), face, mode)
+	var dc: int = save_dc()
+	var distance: float = float(params.get("knockback_px", 0))
+	var targets: Array[Enemy] = enemies_in_radius(center, radius)
+	var synergy: int = _roll_synergy(params, targets)
+	var result: Array[Dictionary] = []
+	for enemy: Enemy in targets:
+		var was_burning: bool = enemy.is_burning()
+		var save: int = Dice.d20() + enemy.save_bonus
+		var saved: bool = save >= dc
+		var dealt: int = damage_after_save(amount, saved)
+		enemy.take_damage(dealt, doubles_dice(face))
+		var extra: int = synergy if was_burning and not enemy.is_dead() else 0
+		if extra > 0:
+			enemy.take_damage(extra, false, Enemy.HitStyle.SYNERGY)
+		result.append({"enemy": enemy, "save": save, "saved": saved, "amount": dealt, "synergy": extra})
+		if not enemy.is_dead() and distance > 0.0:
+			knock_back(enemy, center, distance)
+	_ring(center, radius * wave_start, radius, DAMAGE_COLORS.get(row["damage_type"], Color.WHITE), false, wave_seconds)
+	return result
+
+
+## Synergy damage of one Thunderwave: synergy_burning_dice rolled once when any target is Burning.
+func _roll_synergy(params: Dictionary, targets: Array[Enemy]) -> int:
+	var text: String = str(params.get("synergy_burning_dice", ""))
+	if text.is_empty() or not targets.any(func(enemy: Enemy) -> bool: return enemy.is_burning()):
+		return 0
+	var dice: DamageDice = DamageDice.parse(text)
+	return dice.roll() if dice != null else 0
+
+
+## Fireball target (T-007): among living enemies within target_range_px of `from`, the one with
+## the most other enemies within the blast radius (centre to centre); a tie goes to the nearer one.
+## Null when no enemy is in range.
+func fireball_target(from: Vector2) -> Enemy:
+	var params: Dictionary = Data.spells["fireball"]["params"]
+	var max_range: float = float(params.get("target_range_px", 0))
+	var neighbour_radius: float = spell_caster.radius_for("fireball")
+	var enemies: Array[Enemy] = []
+	for node: Node in get_tree().get_nodes_in_group(Enemy.GROUP):
+		var enemy: Enemy = node as Enemy
+		if enemy != null and not enemy.is_dead() and enemy.is_inside_tree():
+			enemies.append(enemy)
+	var best: Enemy = null
+	var best_neighbours: int = -1
+	var best_distance: float = INF
+	for enemy: Enemy in enemies:
+		var distance: float = from.distance_squared_to(enemy.global_position)
+		if distance > max_range * max_range:
+			continue
+		var neighbours: int = count_neighbours(enemy, enemies, neighbour_radius)
+		if neighbours > best_neighbours or (neighbours == best_neighbours and distance < best_distance):
+			best = enemy
+			best_neighbours = neighbours
+			best_distance = distance
+	return best
+
+
+## Other enemies whose centres are within radius of the enemy's centre.
+static func count_neighbours(enemy: Enemy, enemies: Array[Enemy], radius: float) -> int:
+	var count: int = 0
+	for other: Enemy in enemies:
+		if other != enemy and enemy.global_position.distance_squared_to(other.global_position) <= radius * radius:
+			count += 1
+	return count
+
+
+## Sends a Fireball from `from` to `to`: it explodes after travel_s (prototype.md §4: ~0.25 s).
+func launch_fireball(face: int, mode: DiceMode, from: Vector2, to: Vector2) -> void:
+	var travel: float = float(Data.spells["fireball"]["params"].get("travel_s", 0.0))
+	var node: FireballShot = null
+	if effects != null:
+		node = FireballShot.new()
+		effects.add_child(node)
+		node.global_position = from
+	_shots.append({"face": face, "mode": mode, "from": from, "to": to, "left": travel, "time": travel, "node": node})
+	if travel <= 0.0:
+		_advance_shots(0.0)
+
+
+func shots_in_flight() -> int:
+	return _shots.size()
+
+
+func _advance_shots(delta: float) -> void:
+	var landed: Array[Dictionary] = []
+	for shot: Dictionary in _shots:
+		shot["left"] = float(shot["left"]) - delta
+		var time: float = float(shot["time"])
+		var t: float = 1.0 if time <= 0.0 else clampf(1.0 - float(shot["left"]) / time, 0.0, 1.0)
+		var node: FireballShot = shot["node"]
+		if is_instance_valid(node):
+			node.global_position = (shot["from"] as Vector2).lerp(shot["to"], t)
+		if float(shot["left"]) <= 0.0:
+			landed.append(shot)
+	for shot: Dictionary in landed:
+		_shots.erase(shot)
+		var node: FireballShot = shot["node"]
+		if is_instance_valid(node):
+			node.queue_free()
+		fireball(shot["face"], shot["mode"], shot["to"])
+
+
+## Fireball explosion (prototype.md §4): 8d6 fire (+ upgrades and Ruin) rolled once; every enemy
+## touching the blast circle makes a DEX save (d20 + save_bonus ≥ DC — half, rounded down).
+## Returns [{"enemy", "save", "saved", "amount"}] in hit order (for tests).
+func fireball(face: int, mode: DiceMode, center: Vector2) -> Array[Dictionary]:
+	var id: String = "fireball"
 	var row: Dictionary = Data.spells[id]
 	var radius: float = spell_caster.radius_for(id)
 	var amount: int = roll_damage(spell_caster.damage_for(id), face, mode)
 	var dc: int = save_dc()
-	var distance: float = float((row["params"] as Dictionary).get("knockback_px", 0))
 	var result: Array[Dictionary] = []
 	for enemy: Enemy in enemies_in_radius(center, radius):
-		var save: int = Dice.d20() + save_bonus(enemy)
+		var save: int = Dice.d20() + enemy.save_bonus
 		var saved: bool = save >= dc
 		var dealt: int = damage_after_save(amount, saved)
 		result.append({"enemy": enemy, "save": save, "saved": saved, "amount": dealt})
 		enemy.take_damage(dealt, doubles_dice(face))
-		if not enemy.is_dead() and distance > 0.0:
-			knock_back(enemy, center, distance)
-	_ring(center, radius * wave_start, radius, DAMAGE_COLORS.get(row["damage_type"], Color.WHITE), false, wave_seconds)
+	var color: Color = DAMAGE_COLORS.get(row["damage_type"], Color.WHITE)
+	_ring(center, radius * wave_start, radius, Color(color, blast_fill_alpha), true, blast_seconds)
+	_ring(center, radius * wave_start, radius, color, false, blast_seconds)
+	if doubles_dice(face):
+		_ring(center, radius, radius * natural_20_blast_scale, natural_20_blast_color, false, blast_seconds * 1.3)
+	exploded.emit(center, radius, doubles_dice(face))
 	return result
 
 
@@ -310,6 +429,9 @@ func misty_step() -> void:
 
 func _start_roll(id: String) -> void:
 	_pending = {"spell_id": id, "face": Dice.d20(), "mode": dice_mode, "left": roll_seconds}
+	if id == "fireball":
+		var target: Enemy = fireball_target(hero.global_position)
+		_pending["point"] = target.global_position if target != null else hero.global_position
 	_die.start()
 
 

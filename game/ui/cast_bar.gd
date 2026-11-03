@@ -3,7 +3,7 @@ extends HBoxContainer
 ## Three manual spell buttons at the bottom of the screen with the slots of their circle on top
 ## (T-006, prototype.md §5: «ячейки ●●○» and buttons 1/2/3 with the recharge).
 ## Each column: slots «●●○», a thin recharge bar, a panel «1 · Thunderwave» + status line.
-## A closed button is dim with «from Lv. 3»; Fireball after level 5 says «soon» (T-007).
+## A closed button is dim with «from Lv. 3» (Fireball: «from Lv. 5»; from level 5 it works, T-007).
 ## A failed cast blinks the button red. Texts — translation keys; digits are not words.
 
 @export var column_width: float = 260.0
@@ -83,16 +83,13 @@ func refresh() -> void:
 		if not _caster.is_unlocked(i):
 			status = tr("UI_CAST_FROM_LEVEL") % _caster.unlock_level(i)
 			dimmed = true
-		elif not ManualCaster.is_implemented(i):
-			status = tr("UI_CAST_SOON")
-			dimmed = true
 		_status_labels[i].text = status
 		var alpha: float = dim_alpha if dimmed else 1.0
 		if not is_equal_approx(_panels[i].modulate.a, alpha):
 			_panels[i].modulate.a = alpha
 
 
-## Red blink of a button (no slot, closed, not ready).
+## Red blink of a button (no slot, closed, no target for Fireball).
 func blink(button: int) -> void:
 	var panel: PanelContainer = _panels[button]
 	panel.self_modulate = blink_color

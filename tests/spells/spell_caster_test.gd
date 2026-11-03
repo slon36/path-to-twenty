@@ -115,8 +115,8 @@ func test_fire_bolt_hits_first_enemy_through_physics() -> void:
 	var first: Enemy = _rat(Vector2(150.0, 0.0), 1000.0)
 	var second: Enemy = _rat(Vector2(250.0, 0.0), 1000.0)
 	var hits: Array[Enemy] = []
-	first.damaged.connect(func(e: Enemy, _a: int, _c: bool) -> void: hits.append(e))
-	second.damaged.connect(func(e: Enemy, _a: int, _c: bool) -> void: hits.append(e))
+	first.damaged.connect(func(e: Enemy, _a: int, _c: bool, _s: Enemy.HitStyle) -> void: hits.append(e))
+	second.damaged.connect(func(e: Enemy, _a: int, _c: bool, _s: Enemy.HitStyle) -> void: hits.append(e))
 	caster.cast("fire_bolt", first)
 	for i: int in 60:
 		await get_tree().physics_frame
@@ -145,7 +145,7 @@ func test_magic_missile_three_darts_all_hit_without_crit() -> void:
 	var caster: SpellCaster = _caster(["magic_missile"])
 	var rat: Enemy = _rat(Vector2(400.0, 0.0), 1000.0)
 	var hits: Array[Dictionary] = []
-	rat.damaged.connect(func(_e: Enemy, amount: int, is_crit: bool) -> void:
+	rat.damaged.connect(func(_e: Enemy, amount: int, is_crit: bool, _s: Enemy.HitStyle) -> void:
 		hits.append({"amount": amount, "is_crit": is_crit}))
 	var darts: Array[Projectile] = caster.cast("magic_missile", rat)
 	assert_int(darts.size()).is_equal(3)
@@ -171,7 +171,7 @@ func test_magic_missile_never_crits_over_many_casts() -> void:
 	var caster: SpellCaster = _caster(["magic_missile"])
 	var rat: Enemy = _rat(Vector2(50.0, 0.0), 100000.0)
 	var flags: Array[bool] = []
-	rat.damaged.connect(func(_e: Enemy, _a: int, is_crit: bool) -> void: flags.append(is_crit))
+	rat.damaged.connect(func(_e: Enemy, _a: int, is_crit: bool, _s: Enemy.HitStyle) -> void: flags.append(is_crit))
 	for i: int in 200:
 		for dart: Projectile in caster.cast("magic_missile", rat):
 			dart.strike(rat)
@@ -185,8 +185,8 @@ func test_magic_missile_retargets_when_target_dies() -> void:
 	var other: Enemy = _rat(Vector2(-300.0, 0.0), 1000.0)
 	var weak_hits: Array[int] = []
 	var other_hits: Array[int] = []
-	weak.damaged.connect(func(_e: Enemy, a: int, _c: bool) -> void: weak_hits.append(a))
-	other.damaged.connect(func(_e: Enemy, a: int, _c: bool) -> void: other_hits.append(a))
+	weak.damaged.connect(func(_e: Enemy, a: int, _c: bool, _s: Enemy.HitStyle) -> void: weak_hits.append(a))
+	other.damaged.connect(func(_e: Enemy, a: int, _c: bool, _s: Enemy.HitStyle) -> void: other_hits.append(a))
 	var darts: Array[Projectile] = caster.cast("magic_missile", weak)
 	for dart: Projectile in darts:
 		dart.set_physics_process(false)
@@ -223,7 +223,7 @@ func test_manual_spell_cannot_be_learned() -> void:
 	var caster: SpellCaster = _caster()
 	var result: Array = []
 	await assert_error(func() -> void: result.append(caster.learn("fireball"))) \
-		.is_push_error("SpellCaster: spell 'fireball' is not a projectile auto attack")
+		.is_push_error("SpellCaster: spell 'fireball' is not an auto attack")
 	assert_bool(result[0]).is_false()
 
 

@@ -80,17 +80,48 @@ func test_cast_bar_shows_buttons_and_slots() -> void:
 	assert_str(bar.slots_shown(0)).is_equal("●○")
 
 
-func test_fireball_button_says_soon_on_level_5() -> void:
+# T-007 step 7: button 3 says «from Lv. 5» before level 5 and works from level 5 (no «soon»).
+func test_fireball_button_works_on_level_5() -> void:
 	var main: Node2D = _main()
 	var player: Player = main.get_node("Player") as Player
 	var bar: CastBar = (main.get_node("Hud") as Hud).cast_bar
+	player.level = 4
+	bar.refresh()
+	assert_str(bar.status_shown(2)).is_equal("from Lv. 5")
+	assert_bool(bar.is_dimmed(2)).is_true()
+	TranslationServer.set_locale("ru")
+	bar.refresh()
+	assert_str(bar.status_shown(2)).is_equal("с 5 ур.")
 	player.spell_slots.set_hero_level(5)
 	player.level = 5
 	bar.refresh()
-	assert_str(bar.status_shown(2)).is_equal("soon")
+	assert_str(bar.status_shown(2)).is_equal("")
 	assert_str(bar.slots_shown(2)).is_equal("●")
 	assert_bool(bar.is_dimmed(1)).is_false()
-	assert_bool(bar.is_dimmed(2)).is_true()
+	assert_bool(bar.is_dimmed(2)).is_false()
+
+
+# Fireball explosion shakes the camera harder than the natural 20 shake.
+func test_fireball_explosion_shakes_camera_harder() -> void:
+	var main: Node2D = _main()
+	var player: Player = main.get_node("Player") as Player
+	var camera: ShakeCamera = main.get_node("Player/Camera") as ShakeCamera
+	player.manual_caster.exploded.emit(Vector2.ZERO, 150.0, false)
+	assert_bool(camera.is_shaking()).is_true()
+	assert_float(camera.current_power()).is_greater(camera.shake_strength)
+	camera.shake()  # a natural 20 shake right after does not weaken it
+	assert_float(camera.current_power()).is_greater(camera.shake_strength)
+
+
+# Synergy damage shows a separate orange number; a usual hit stays white.
+func test_synergy_damage_number_is_orange() -> void:
+	var main: Node2D = _main()
+	var normal: DamageNumber = main.show_damage_number(Vector2.ZERO, 5, false)
+	var synergy: DamageNumber = main.show_damage_number(Vector2.ZERO, 7, false, true)
+	assert_object(normal.current_color()).is_equal(normal.normal_color)
+	assert_object(synergy.current_color()).is_equal(synergy.synergy_color)
+	assert_float(synergy.synergy_color.r).is_greater(synergy.synergy_color.b)
+	assert_bool(synergy.position == normal.position).is_false()
 
 
 func test_failed_cast_blinks_button() -> void:
