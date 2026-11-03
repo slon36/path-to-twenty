@@ -16,3 +16,8 @@ ENEMY_GOBLIN_ARCHER_NAME,Goblin Archer,Гоблин-лучник
 ENEMY_ZOMBIE_NAME,Zombie,Зомби
 ENEMY_OGRE_NAME,Ogre,Огр
 ENEMY_BONE_WARDEN_NAME,Bone Warden,Костяной страж
+UI_HP,HP %d/%d,Здоровье %d/%d
+UI_GAME_OVER,You fell,Вы пали
+UI_TIME_SURVIVED,Survived: %s,Продержались: %s
+UI_PLAY_AGAIN,Play again,Ещё раз
+UI_HINT_PLAY_AGAIN,R / Enter — play again,R / Enter — ещё раз

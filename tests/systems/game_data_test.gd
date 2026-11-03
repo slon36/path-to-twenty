@@ -65,6 +65,12 @@ func test_spot_values_from_prototype() -> void:
 	assert_str(data.spells["fire_bolt"]["status"]).is_equal("в прототипе")
 	assert_str(data.enemies["ogre"]["hp_at_min1"]).is_equal("200")
 	assert_str(data.enemies["zombie"]["ac"]).is_equal("8")
+	# prototype.md §6, version 1.2 (T-003)
+	assert_str(data.enemies["giant_rat"]["hp_at_min1"]).is_equal("7")
+	assert_str(data.enemies["giant_rat"]["ac"]).is_equal("13")
+	assert_str(data.enemies["wolf"]["ac"]).is_equal("12")
+	assert_str(data.enemies["goblin_archer"]["ac"]).is_equal("12")
+	assert_str(data.enemies["bone_warden"]["role"]).is_equal("boss")
 
 
 func test_every_id_has_name_keys_in_en_and_ru() -> void:
