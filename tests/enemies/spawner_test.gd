@@ -60,7 +60,7 @@ func test_dead_enemy_frees_a_place() -> void:
 	var a: Enemy = spawner.spawn("giant_rat")
 	spawner.spawn("giant_rat")
 	assert_object(spawner.spawn("giant_rat")).is_null()
-	a.take_damage(1000.0)
+	a.take_damage(1000)
 	assert_int(spawner.alive_count()).is_equal(1)
 	assert_object(spawner.spawn("giant_rat")).is_not_null()
 

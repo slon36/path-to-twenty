@@ -7,9 +7,6 @@ extends Node2D
 signal enemy_spawned(enemy: Enemy)
 
 const ENEMY_SCENE: PackedScene = preload("res://game/enemies/enemy.tscn")
-## Steps of the spawn angle on the ring (Dice works with integers).
-const ANGLE_STEPS: int = 3600
-
 ## Ring radius around the hero, px (prototype.md §6: 1100 px, beyond a 1920×1080 screen).
 @export var spawn_radius: float = 1100.0
 ## Swarm (giant rat) interval at 0:00, s (prototype.md §6).
@@ -61,7 +58,7 @@ func advance(delta: float) -> void:
 ## Ids from spawn_ids whose first_minute has come.
 func available_ids(run_minutes: float) -> PackedStringArray:
 	var result: PackedStringArray = []
-	var enemies: Dictionary[String, Dictionary] = Enemy.game_data().enemies
+	var enemies: Dictionary[String, Dictionary] = Data.enemies
 	for id: String in spawn_ids:
 		if not enemies.has(id):
 			push_error("Spawner: unknown enemy id '%s'" % id)
@@ -73,7 +70,7 @@ func available_ids(run_minutes: float) -> PackedStringArray:
 
 ## Spawn interval of an enemy at a run time, s.
 func interval_for(id: String, seconds: float) -> float:
-	var row: Dictionary = Enemy.game_data().enemies.get(id, {})
+	var row: Dictionary = Data.enemies.get(id, {})
 	if row.get("role", "") == "swarm":
 		return swarm_interval(seconds)
 	return other_interval
@@ -105,7 +102,7 @@ func spawn(id: String) -> Enemy:
 
 ## Random angle on the ring, radians, through Dice (conventions.md §4).
 func random_angle() -> float:
-	return Dice.roll(1, ANGLE_STEPS) * TAU / ANGLE_STEPS
+	return Dice.float_range(0.0, TAU)
 
 
 func alive_count() -> int:
