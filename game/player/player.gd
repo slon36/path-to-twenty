@@ -1,6 +1,7 @@
 class_name Player
 extends CharacterBody2D
-## Hero placeholder: a circle that moves in 8 directions (T-001); health and death (T-003).
+## Hero placeholder: a circle that moves in 8 directions (T-001); health and death (T-003);
+## auto attacks through the child SpellCaster (T-004).
 
 signal health_changed(current: int, maximum: int)
 signal died
@@ -15,6 +16,8 @@ signal died
 @export var max_health: int = 8
 
 var health: int = 0
+
+@onready var spell_caster: SpellCaster = $SpellCaster
 
 
 func _ready() -> void:
