@@ -9,6 +9,8 @@ extends Node2D
 ## Manual spells (T-006): keys 1 / 2 / 3 cast through the hero's ManualCaster, the HUD shows the
 ## buttons and slots; F2 switches the cast die mode; a natural 20 on a cast is loud: hit-stop,
 ## white flash, camera shake (and a sound in T-011).
+## Fireball (T-007): its explosion shakes the camera harder than the natural 20 shake;
+## synergy damage numbers are orange.
 ## Bot (T-005 step 9): user arguments `-- --bot [--seed=N]` — the hero stands still and always
 ## takes the first card; level times and the death time are printed with the prefix "BOT".
 
@@ -25,6 +27,9 @@ const LEVEL_TARGET_SECONDS: Dictionary[int, float] = {
 ## Hit-stop of a natural 20 on a cast (prototype.md §8: 0.1 s): real seconds and the time scale.
 @export var hit_stop_seconds: float = 0.1
 @export var hit_stop_time_scale: float = 0.0
+## Fireball explosion shake (prototype.md §8; stronger than ShakeCamera's natural 20 shake 18 px).
+@export var fireball_shake_strength: float = 30.0
+@export var fireball_shake_seconds: float = 0.5
 
 ## Seed of this run's Dice (from the system time).
 var run_seed: int = 0
@@ -71,6 +76,7 @@ func _ready() -> void:
 	_hud.set_time(_spawner.run_time)
 	_player.manual_caster.effects = _effects
 	_player.manual_caster.natural_20.connect(_on_natural_20)
+	_player.manual_caster.exploded.connect(_on_exploded)
 	_hud.cast_bar.bind(_player.manual_caster)
 	if bot_mode:
 		print("BOT start seed=%d" % run_seed)
@@ -143,6 +149,10 @@ func _on_natural_20() -> void:
 	_play_natural_20_sound()
 
 
+func _on_exploded(_center: Vector2, _radius: float, _natural_20: bool) -> void:
+	_camera.shake(fireball_shake_strength, fireball_shake_seconds)
+
+
 ## Sound of a natural 20 — T-011 (generated sounds, prototype.md §8).
 func _play_natural_20_sound() -> void:
 	pass
@@ -160,11 +170,11 @@ func play_again() -> void:
 	get_tree().reload_current_scene()
 
 
-## Shows a damage number over a point (T-004).
-func show_damage_number(at: Vector2, amount: int, is_crit: bool) -> DamageNumber:
+## Shows a damage number over a point (T-004); synergy — orange (T-007).
+func show_damage_number(at: Vector2, amount: int, is_crit: bool, is_synergy: bool = false) -> DamageNumber:
 	var number: DamageNumber = DAMAGE_NUMBER_SCRIPT.new() as DamageNumber
 	number.position = at + Vector2(0.0, -DAMAGE_NUMBER_OFFSET)
-	number.setup(amount, is_crit)
+	number.setup(amount, is_crit, is_synergy)
 	_effects.add_child(number)
 	return number
 
@@ -241,8 +251,8 @@ func _on_enemy_died(enemy: Enemy) -> void:
 	drop_xp_gem(enemy.global_position, enemy.xp)
 
 
-func _on_enemy_damaged(enemy: Enemy, amount: int, is_crit: bool) -> void:
-	show_damage_number(enemy.global_position, amount, is_crit)
+func _on_enemy_damaged(enemy: Enemy, amount: int, is_crit: bool, style: Enemy.HitStyle) -> void:
+	show_damage_number(enemy.global_position, amount, is_crit, style == Enemy.HitStyle.SYNERGY)
 
 
 func _on_player_died() -> void:

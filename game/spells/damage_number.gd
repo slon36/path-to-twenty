@@ -3,6 +3,8 @@ extends Node2D
 ## Damage number over an enemy (T-004, prototype.md §8): rises and fades in `duration`.
 ## Normal hit — white; critical hit (natural 20, D-028) — bigger and yellow, no flash, no sound.
 ## Only digits, so no translation key (T-004).
+## T-007: synergy damage (Thunderwave on a Burning enemy) — orange, a bit bigger, shifted aside
+## so it reads as a separate number.
 
 ## Seconds until the number is gone (T-004: ~0.6 s).
 @export var duration: float = 0.6
@@ -12,10 +14,15 @@ extends Node2D
 @export var crit_font_size: int = 34
 @export var normal_color: Color = Color(1.0, 1.0, 1.0)
 @export var crit_color: Color = Color(1.0, 0.85, 0.15)
+@export var synergy_font_size: int = 28
+@export var synergy_color: Color = Color(1.0, 0.5, 0.1)
+## Shift of a synergy number from the enemy centre, px.
+@export var synergy_offset: Vector2 = Vector2(22.0, -18.0)
 @export var outline_color: Color = Color(0.0, 0.0, 0.0, 0.85)
 
 var amount: int = 0
 var is_crit: bool = false
+var is_synergy: bool = false
 
 var _age: float = 0.0
 var _start: Vector2 = Vector2.ZERO
@@ -41,17 +48,24 @@ func _draw() -> void:
 	draw_string(_font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, current_color())
 
 
-func setup(value: int, crit: bool) -> void:
+func setup(value: int, crit: bool, synergy: bool = false) -> void:
 	amount = value
 	is_crit = crit
+	is_synergy = synergy
+	if synergy:
+		position += synergy_offset
 	queue_redraw()
 
 
 func current_font_size() -> int:
+	if is_synergy:
+		return maxi(synergy_font_size, crit_font_size if is_crit else font_size)
 	return crit_font_size if is_crit else font_size
 
 
 func current_color() -> Color:
+	if is_synergy:
+		return synergy_color
 	return crit_color if is_crit else normal_color
 
 
