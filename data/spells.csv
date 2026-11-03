@@ -1,0 +1,9 @@
+id,name_en,name_ru,class,circle,school,trigger,slot_cost,cooldown_s,damage_dice,damage_type,area,radius_px,save,condition,upgrades,synergy,source,numbers_from,status
+fire_bolt,Fire Bolt,Огненный снаряд,wizard,0,evocation,auto,0,1.0,1d10,fire,point,0,none,,+1 кубик урона;перезарядка −15%,,SRD,"prototype.md, стартовое",в прототипе
+ray_of_frost,Ray of Frost,Луч холода,wizard,0,evocation,auto,0,1.5,1d8,cold,point,0,none,slowed −30% на 2 с,+1 кубик урона;перезарядка −15%,,SRD,"prototype.md, стартовое",в прототипе
+shocking_grasp,Shocking Grasp,Электрошок,wizard,0,evocation,auto,0,2.0,1d8,lightning,circle,60,none,,+1 кубик урона;перезарядка −15%;радиус +20%,,SRD,"prototype.md, стартовое",в прототипе
+magic_missile,Magic Missile,Волшебная стрела,wizard,1,evocation,auto,0,3.0,3x1d4+1,force,point,0,none,,+1 кубик урона;перезарядка −15%,,SRD,"prototype.md, стартовое",в прототипе
+scorching_ray,Scorching Ray,Палящий луч,wizard,2,evocation,auto,0,4.0,3x2d6,fire,point,0,none,burning 1 урон/с на 3 с,+1 кубик урона;перезарядка −15%,Burning + Thunderwave → огненная волна +2d6 огнём,SRD,"prototype.md, стартовое",в прототипе
+thunderwave,Thunderwave,Волна грома,wizard,1,evocation,manual,1,0,2d8,thunder,circle,120,CON,,,Burning + Thunderwave → огненная волна +2d6 огнём,SRD,"prototype.md, стартовое",в прототипе
+misty_step,Misty Step,Туманный шаг,wizard,2,conjuration,manual,1,0,,,point,0,none,,,,SRD,"prototype.md, стартовое",в прототипе
+fireball,Fireball,Огненный шар,wizard,3,evocation,manual,1,0,8d6,fire,circle,150,DEX,,,,SRD,"prototype.md, стартовое",в прототипе
