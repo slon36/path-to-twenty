@@ -35,6 +35,11 @@ func roll(n: int, sides: int, flat: int = 0) -> int:
 	return total
 
 
+## Random float in [a, b] from the same generator (spawn angles and other non-dice randomness).
+func float_range(a: float, b: float) -> float:
+	return _rng.randf_range(a, b)
+
+
 ## Expected value of n dice with the given sides plus flat: 8d6 → 28.0, 1d4+1 → 3.5.
 func average(n: int, sides: int, flat: int = 0) -> float:
 	return n * (sides + 1) / 2.0 + flat

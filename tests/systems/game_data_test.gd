@@ -1,6 +1,9 @@
 extends GdUnitTestSuite
 ## GameData (T-002): 8 spells and 6 enemies from prototype.md, all template columns,
 ## name keys in translations.csv, error on a missing column.
+## T-004: autoload Data, column hp_base (was hp_base), spell params parsed into a Dictionary.
+
+const GAME_DATA_SCRIPT: GDScript = preload("res://game/systems/game_data.gd")
 
 const TRANSLATIONS_PATH: String = "res://data/translations.csv"
 const BROKEN_PATH: String = "user://t002_broken_enemies.csv"
@@ -11,8 +14,8 @@ func after() -> void:
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(BROKEN_PATH))
 
 
-func _loaded() -> GameData:
-	var data: GameData = GameData.new()
+func _loaded() -> Node:
+	var data: Node = auto_free(GAME_DATA_SCRIPT.new())
 	assert_bool(data.load_all()).is_true()
 	return data
 
@@ -30,7 +33,7 @@ func _translation_keys() -> Dictionary:
 
 
 func test_exactly_8_spells_and_6_enemies() -> void:
-	var data: GameData = _loaded()
+	var data: Node = _loaded()
 	assert_int(data.spells.size()).is_equal(8)
 	assert_int(data.enemies.size()).is_equal(6)
 	assert_array(data.spells.keys()).contains_exactly_in_any_order([
@@ -43,30 +46,30 @@ func test_exactly_8_spells_and_6_enemies() -> void:
 
 
 func test_every_row_has_all_columns() -> void:
-	var data: GameData = _loaded()
+	var data: Node = _loaded()
 	for id: String in data.spells:
 		var row: Dictionary = data.spells[id]
-		for column: String in GameData.SPELL_COLUMNS:
+		for column: String in GAME_DATA_SCRIPT.SPELL_COLUMNS:
 			assert_bool(row.has(column)).override_failure_message("spell %s: no column %s" % [id, column]).is_true()
 		assert_str(row["id"]).is_equal(id)
 	for id: String in data.enemies:
 		var row: Dictionary = data.enemies[id]
-		for column: String in GameData.ENEMY_COLUMNS:
+		for column: String in GAME_DATA_SCRIPT.ENEMY_COLUMNS:
 			assert_bool(row.has(column)).override_failure_message("enemy %s: no column %s" % [id, column]).is_true()
 		assert_str(row["id"]).is_equal(id)
 
 
 func test_spot_values_from_prototype() -> void:
-	var data: GameData = _loaded()
+	var data: Node = _loaded()
 	assert_str(data.spells["fireball"]["damage_dice"]).is_equal("8d6")
 	assert_str(data.spells["fireball"]["save"]).is_equal("DEX")
 	assert_str(data.spells["thunderwave"]["trigger"]).is_equal("manual")
 	assert_str(data.spells["fire_bolt"]["numbers_from"]).is_equal("prototype.md, стартовое")
 	assert_str(data.spells["fire_bolt"]["status"]).is_equal("в прототипе")
-	assert_str(data.enemies["ogre"]["hp_at_min1"]).is_equal("200")
+	assert_str(data.enemies["ogre"]["hp_base"]).is_equal("200")
 	assert_str(data.enemies["zombie"]["ac"]).is_equal("8")
 	# prototype.md §6, version 1.2 (T-003)
-	assert_str(data.enemies["giant_rat"]["hp_at_min1"]).is_equal("7")
+	assert_str(data.enemies["giant_rat"]["hp_base"]).is_equal("7")
 	assert_str(data.enemies["giant_rat"]["ac"]).is_equal("13")
 	assert_str(data.enemies["wolf"]["ac"]).is_equal("12")
 	assert_str(data.enemies["goblin_archer"]["ac"]).is_equal("12")
@@ -74,7 +77,7 @@ func test_spot_values_from_prototype() -> void:
 
 
 func test_every_id_has_name_keys_in_en_and_ru() -> void:
-	var data: GameData = _loaded()
+	var data: Node = _loaded()
 	var keys: Dictionary = _translation_keys()
 	var expected: Array[String] = []
 	for id: String in data.spells:
@@ -90,7 +93,7 @@ func test_every_id_has_name_keys_in_en_and_ru() -> void:
 
 
 func test_names_match_csv() -> void:
-	var data: GameData = _loaded()
+	var data: Node = _loaded()
 	var keys: Dictionary = _translation_keys()
 	assert_str(keys["SPELL_FIREBALL_NAME"][1]).is_equal(data.spells["fireball"]["name_en"])
 	assert_str(keys["SPELL_FIREBALL_NAME"][2]).is_equal("Огненный шар")
@@ -103,7 +106,57 @@ func test_missing_column_is_reported() -> void:
 	file.store_line("giant_rat,Giant Rat,Гигантская крыса")
 	file.close()
 	var result: Array = []
-	await assert_error(func() -> void: result.append(GameData.load_table(BROKEN_PATH, GameData.ENEMY_COLUMNS))) \
-		.is_push_error("GameData: %s is missing columns: role, hp_at_min1, hp_growth_per_min, speed, damage, attack_pattern, ac, save_bonus, first_minute, teaches, source, numbers_from, status" % BROKEN_PATH)
+	await assert_error(func() -> void: result.append(GAME_DATA_SCRIPT.load_table(BROKEN_PATH, GAME_DATA_SCRIPT.ENEMY_COLUMNS))) \
+		.is_push_error("GameData: %s is missing columns: role, hp_base, hp_growth_per_min, speed, damage, attack_pattern, ac, save_bonus, first_minute, teaches, source, numbers_from, status" % BROKEN_PATH)
 	assert_int(result.size()).is_equal(1)
 	assert_bool((result[0] as Dictionary).is_empty()).is_true()
+
+
+func test_autoload_data_is_registered_and_loaded() -> void:
+	assert_object(Data).is_not_null()
+	assert_object(Data.get_script()).is_equal(GAME_DATA_SCRIPT)
+	assert_int(Data.spells.size()).is_equal(8)
+	assert_int(Data.enemies.size()).is_equal(6)
+
+
+# (з) T-004: the column is called hp_base and the enemy reads it.
+func test_hp_base_column_is_used() -> void:
+	assert_bool(GAME_DATA_SCRIPT.ENEMY_COLUMNS.has("hp_base")).is_true()
+	assert_bool(GAME_DATA_SCRIPT.ENEMY_COLUMNS.has("hp_at_min1")).is_false()
+	assert_bool(Data.enemies["giant_rat"].has("hp_at_min1")).is_false()
+	assert_str(Data.enemies["giant_rat"]["hp_base"]).is_equal("7")
+	var rat: Enemy = auto_free(preload("res://game/enemies/enemy.tscn").instantiate()) as Enemy
+	assert_bool(rat.setup("giant_rat", 0.0)).is_true()
+	assert_float(rat.max_health).is_equal_approx(7.0, 0.0001)
+
+
+# (б) params from templates.md, as given in T-004.
+func test_spell_params_are_parsed() -> void:
+	var fire_bolt: Dictionary = Data.spells["fire_bolt"]["params"]
+	assert_dict(fire_bolt).is_equal({"projectile_speed": 600, "cantrip_scale_lvl": 5})
+	var frost: Dictionary = Data.spells["ray_of_frost"]["params"]
+	assert_dict(frost).is_equal({"projectile_speed": 900, "slow": 0.3, "slow_s": 2, "cantrip_scale_lvl": 5})
+	assert_float(frost["slow"]).is_equal_approx(0.3, 0.0001)
+	assert_dict(Data.spells["shocking_grasp"]["params"]).is_equal({"cantrip_scale_lvl": 5})
+	var missile: Dictionary = Data.spells["magic_missile"]["params"]
+	assert_dict(missile).is_equal({"darts": 3, "homing": true, "projectile_speed": 450})
+	assert_bool(missile["homing"] is bool).is_true()
+	assert_dict(Data.spells["thunderwave"]["params"]).is_equal({"knockback_px": 150})
+	assert_dict(Data.spells["misty_step"]["params"]).is_equal({"teleport_px": 200})
+	for id: String in ["scorching_ray", "fireball"]:
+		assert_dict(Data.spells[id]["params"]).is_empty()
+
+
+func test_parse_params_value_types() -> void:
+	var params: Dictionary = GAME_DATA_SCRIPT.parse_params("a=1; b=0.5 ;c=true;d=false;e=fire")
+	assert_dict(params).is_equal({"a": 1, "b": 0.5, "c": true, "d": false, "e": "fire"})
+	assert_bool(params["a"] is int).is_true()
+	assert_bool(params["b"] is float).is_true()
+	assert_dict(GAME_DATA_SCRIPT.parse_params("")).is_empty()
+
+
+func test_broken_params_are_reported() -> void:
+	var result: Array = []
+	await assert_error(func() -> void: result.append(GAME_DATA_SCRIPT.parse_params("speed"))) \
+		.is_push_error("GameData: cannot parse params 'speed'")
+	assert_dict(result[0]).is_empty()

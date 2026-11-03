@@ -2,8 +2,13 @@ class_name Enemy
 extends CharacterBody2D
 ## Enemy placeholder (T-003): reads its row from data/enemies.csv, runs straight to the hero,
 ## deals contact damage at most once per CONTACT_INTERVAL (own timer). Drawn as a circle.
+## T-004: takes spell damage (damaged → damage numbers), can be Slowed. In group "enemies".
 
 signal died(enemy: Enemy)
+signal damaged(enemy: Enemy, amount: int, is_crit: bool)
+
+## Group of all living enemies: spells look for targets here.
+const GROUP: StringName = &"enemies"
 
 ## Contact damage interval, s (prototype.md §6: «контактный урон — раз в 1 с»).
 const CONTACT_INTERVAL: float = 1.0
@@ -13,11 +18,10 @@ const CONTACT_INTERVAL: float = 1.0
 ## Placeholder colour (T-003: крыса — серая).
 @export var body_color: Color = Color(0.62, 0.62, 0.64)
 @export var outline_color: Color = Color(0.25, 0.25, 0.28)
+## Tint while Slowed (T-004), so the owner can see Ray of Frost working.
+@export var slowed_color: Color = Color(0.55, 0.8, 1.0)
 ## Extra gap, px, at which the enemy still counts as touching: solid bodies stop at the edge.
 @export var contact_margin: float = 4.0
-
-## Content tables, loaded once for all enemies.
-static var _data: GameData = null
 
 var enemy_id: String = ""
 var max_health: float = 1.0
@@ -32,31 +36,32 @@ var target: Player = null
 var active: bool = true
 
 var _contact_cooldown: float = 0.0
+## Slowed (Ray of Frost): speed fraction removed and seconds left.
+var _slow_fraction: float = 0.0
+var _slow_left: float = 0.0
+
+
+func _enter_tree() -> void:
+	if health > 0.0:
+		add_to_group(GROUP)
 
 
 func _physics_process(delta: float) -> void:
 	if not active or not is_instance_valid(target):
 		velocity = Vector2.ZERO
 		return
-	velocity = (target.global_position - global_position).normalized() * speed
+	tick_status(delta)
+	velocity = (target.global_position - global_position).normalized() * current_speed()
 	move_and_slide()
 	update_contact(delta, is_touching(target))
 
 
 func _draw() -> void:
-	draw_circle(Vector2.ZERO, radius, body_color)
+	draw_circle(Vector2.ZERO, radius, slowed_color if is_slowed() else body_color)
 	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 24, outline_color, 2.0, true)
 
 
-## Shared GameData, loaded on first use.
-static func game_data() -> GameData:
-	if _data == null:
-		_data = GameData.new()
-		_data.load_all()
-	return _data
-
-
-## Health at a run time: hp_at_min1 × (1 + hp_growth_per_min) ^ run_minutes (T-003).
+## Health at a run time: hp_base × (1 + hp_growth_per_min) ^ run_minutes (T-003).
 static func health_at(base_health: float, growth_per_min: float, run_minutes: float) -> float:
 	return base_health * pow(1.0 + growth_per_min, run_minutes)
 
@@ -74,12 +79,12 @@ static func parse_damage(text: String) -> Vector2i:
 
 ## Fills the enemy from its enemies.csv row. Returns false if the id is unknown.
 func setup(id: String, run_minutes: float) -> bool:
-	var row: Dictionary = game_data().enemies.get(id, {})
+	var row: Dictionary = Data.enemies.get(id, {})
 	if row.is_empty():
 		push_error("Enemy: unknown enemy id '%s'" % id)
 		return false
 	enemy_id = id
-	max_health = health_at(float(row["hp_at_min1"]), float(row["hp_growth_per_min"]), run_minutes)
+	max_health = health_at(float(row["hp_base"]), float(row["hp_growth_per_min"]), run_minutes)
 	health = max_health
 	speed = float(row["speed"])
 	var damage: Vector2i = parse_damage(row["damage"])
@@ -114,12 +119,50 @@ func roll_contact_damage() -> int:
 	return Dice.roll(1, damage_max - damage_min + 1, damage_min - 1)
 
 
-## Lowers health; at 0 emits died and removes the enemy (used by spells from T-004).
-func take_damage(amount: float) -> void:
-	if health <= 0.0 or amount <= 0.0:
+## Lowers health and emits damaged (for damage numbers); at 0 leaves the group "enemies",
+## emits died and removes the enemy. is_crit — natural 20 of an auto attack (D-028).
+func take_damage(amount: int, is_crit: bool = false) -> void:
+	if is_dead() or amount <= 0:
 		return
 	health = maxf(health - amount, 0.0)
+	damaged.emit(self, amount, is_crit)
 	if health == 0.0:
 		active = false
+		remove_from_group(GROUP)
 		died.emit(self)
 		queue_free()
+
+
+func is_dead() -> bool:
+	return health <= 0.0
+
+
+## Slowed (prototype.md §4, Ray of Frost): speed −fraction for seconds.
+## A new hit refreshes the time and does not stack: the stronger fraction stays.
+func apply_slow(fraction: float, seconds: float) -> void:
+	_slow_fraction = maxf(_slow_fraction, clampf(fraction, 0.0, 1.0)) if is_slowed() else clampf(fraction, 0.0, 1.0)
+	_slow_left = maxf(_slow_left, seconds)
+	queue_redraw()
+
+
+func is_slowed() -> bool:
+	return _slow_left > 0.0
+
+
+func slow_time_left() -> float:
+	return _slow_left
+
+
+## Speed with conditions applied, px/s.
+func current_speed() -> float:
+	return speed * (1.0 - _slow_fraction) if is_slowed() else speed
+
+
+## Ticks timed conditions (Slowed).
+func tick_status(delta: float) -> void:
+	if _slow_left <= 0.0:
+		return
+	_slow_left = maxf(_slow_left - delta, 0.0)
+	if _slow_left == 0.0:
+		_slow_fraction = 0.0
+		queue_redraw()

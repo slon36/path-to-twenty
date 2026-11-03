@@ -1,8 +1,9 @@
-class_name GameData
-extends RefCounted
+extends Node
 ## Loads content tables data/spells.csv and data/enemies.csv into dictionaries by id (T-002).
+## Registered as autoload "Data" (T-004; no class_name, conventions.md §4), loaded once at start.
 ## Columns — docs/templates.md («Заклинание», «Враг»). Values are kept as strings;
-## the systems that use them convert numbers themselves.
+## the systems that use them convert numbers themselves. Exception: the spell column params
+## ("key=value;key=value") is parsed into a Dictionary (see parse_params).
 ## A missing column, a broken row or a duplicate id is reported with push_error.
 
 const SPELLS_PATH: String = "res://data/spells.csv"
@@ -11,10 +12,10 @@ const ENEMIES_PATH: String = "res://data/enemies.csv"
 const SPELL_COLUMNS: PackedStringArray = [
 	"id", "name_en", "name_ru", "class", "circle", "school", "trigger", "slot_cost",
 	"cooldown_s", "damage_dice", "damage_type", "area", "radius_px", "save", "condition",
-	"upgrades", "synergy", "source", "numbers_from", "status",
+	"upgrades", "synergy", "source", "numbers_from", "status", "params",
 ]
 const ENEMY_COLUMNS: PackedStringArray = [
-	"id", "name_en", "name_ru", "role", "hp_at_min1", "hp_growth_per_min", "speed", "damage",
+	"id", "name_en", "name_ru", "role", "hp_base", "hp_growth_per_min", "speed", "damage",
 	"attack_pattern", "ac", "save_bonus", "first_minute", "teaches", "source", "numbers_from",
 	"status",
 ]
@@ -25,11 +26,42 @@ var spells: Dictionary[String, Dictionary] = {}
 var enemies: Dictionary[String, Dictionary] = {}
 
 
+func _init() -> void:
+	load_all()
+
+
 ## Loads both tables. Returns false if any table failed (details are in the output).
 func load_all() -> bool:
 	spells = load_table(SPELLS_PATH, SPELL_COLUMNS)
+	for id: String in spells:
+		spells[id]["params"] = parse_params(spells[id]["params"])
 	enemies = load_table(ENEMIES_PATH, ENEMY_COLUMNS)
 	return not spells.is_empty() and not enemies.is_empty()
+
+
+## Parses the params column (templates.md): "projectile_speed=600;homing=true;slow=0.3" →
+## {"projectile_speed": 600, "homing": true, "slow": 0.3}. Integers become int, other numbers
+## float, true/false bool, the rest String. Empty text → empty Dictionary.
+static func parse_params(text: String) -> Dictionary:
+	var result: Dictionary = {}
+	for pair: String in text.split(";", false):
+		var parts: PackedStringArray = pair.split("=")
+		var key: String = parts[0].strip_edges() if parts.size() == 2 else ""
+		if key.is_empty():
+			push_error("GameData: cannot parse params '%s'" % text)
+			continue
+		result[key] = parse_value(parts[1].strip_edges())
+	return result
+
+
+static func parse_value(text: String) -> Variant:
+	if text.is_valid_int():
+		return text.to_int()
+	if text.is_valid_float():
+		return text.to_float()
+	if text == "true" or text == "false":
+		return text == "true"
+	return text
 
 
 ## Reads a CSV with a header row. Every column from required_columns must be present,

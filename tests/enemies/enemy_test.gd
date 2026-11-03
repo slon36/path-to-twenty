@@ -106,8 +106,63 @@ func test_enemy_dies_at_zero_health() -> void:
 	add_child(rat)
 	var deaths: Array[Enemy] = []
 	rat.died.connect(func(e: Enemy) -> void: deaths.append(e))
-	rat.take_damage(5.0)
+	rat.take_damage(5)
 	assert_int(deaths.size()).is_equal(0)
-	rat.take_damage(5.0)
+	rat.take_damage(5)
 	assert_int(deaths.size()).is_equal(1)
 	assert_bool(rat.active).is_false()
+
+
+# (ж) T-004: at 0 health the enemy leaves the group, sends died once and disappears.
+func test_enemy_at_zero_health_sends_died_and_disappears() -> void:
+	var rat: Enemy = ENEMY_SCENE.instantiate() as Enemy
+	assert_bool(rat.setup("giant_rat", 0.0)).is_true()
+	add_child(rat)
+	assert_bool(rat.is_in_group(Enemy.GROUP)).is_true()
+	var deaths: Array[Enemy] = []
+	var damage: Array[Array] = []
+	rat.died.connect(func(e: Enemy) -> void: deaths.append(e))
+	rat.damaged.connect(func(_e: Enemy, amount: int, is_crit: bool) -> void: damage.append([amount, is_crit]))
+	rat.take_damage(3)
+	rat.take_damage(10, true)
+	rat.take_damage(10)  # already dead: nothing
+	assert_array(deaths).contains_exactly([rat])
+	assert_array(damage).is_equal([[3, false], [10, true]])
+	assert_float(rat.health).is_equal(0.0)
+	assert_bool(rat.is_in_group(Enemy.GROUP)).is_false()
+	assert_bool(rat.is_queued_for_deletion()).is_true()
+	await await_idle_frame()
+	assert_bool(is_instance_valid(rat)).is_false()
+
+
+# (е) Slowed −30% for 2 s; a new hit refreshes the time and does not stack.
+func test_slowed_refreshes_and_does_not_stack() -> void:
+	var rat: Enemy = _rat(0.0)
+	assert_float(rat.current_speed()).is_equal(120.0)
+	rat.apply_slow(0.3, 2.0)
+	assert_float(rat.current_speed()).is_equal_approx(84.0, 0.001)
+	for i: int in 90:  # 1.5 s
+		rat.tick_status(FRAME)
+	assert_float(rat.slow_time_left()).is_equal_approx(0.5, 0.01)
+	rat.apply_slow(0.3, 2.0)
+	assert_float(rat.slow_time_left()).is_equal_approx(2.0, 0.001)
+	assert_float(rat.current_speed()).is_equal_approx(84.0, 0.001)  # not 58.8
+	for i: int in 110:  # 1.83 s: still slowed
+		rat.tick_status(FRAME)
+	assert_bool(rat.is_slowed()).is_true()
+	for i: int in 20:  # past 2 s since the refresh
+		rat.tick_status(FRAME)
+	assert_bool(rat.is_slowed()).is_false()
+	assert_float(rat.current_speed()).is_equal(120.0)
+
+
+func test_slowed_enemy_moves_slower() -> void:
+	var player: Player = _player()
+	player.global_position = Vector2(1000.0, 0.0)
+	var rat: Enemy = _rat(0.0)
+	add_child(rat)
+	rat.global_position = Vector2.ZERO
+	rat.target = player
+	rat.apply_slow(0.3, 2.0)
+	rat._physics_process(FRAME)
+	assert_float(rat.velocity.length()).is_equal_approx(84.0, 0.01)

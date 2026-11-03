@@ -17,6 +17,7 @@ config/features=PackedStringArray("4.7", "GL Compatibility")
 [autoload]
 
 Dice="*res://game/systems/dice.gd"
+Data="*res://game/systems/game_data.gd"
 
 [display]
 
