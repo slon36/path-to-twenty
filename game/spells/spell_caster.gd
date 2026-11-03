@@ -7,6 +7,10 @@ extends Node2D
 ## T-005: upgrades from the level-up choice (+1 damage die, cooldown −15%, radius +20%; at most
 ## MAX_UPGRADES per spell), damage bonus by damage type (subclass Ruin) and cantrip scaling
 ## (params cantrip_scale_lvl: from that hero level a cantrip rolls one die more — 1d10 → 2d10).
+## T-007: Scorching Ray (params spread_targets: each ray homes on its own nearest enemy, different
+## ones while there are enough; burning_dps / burning_s — Burning on hit) and Shocking Grasp
+## (area circle: an aura that hits every enemy in radius_px around the hero, waits ready until
+## an enemy is close).
 
 signal spell_cast(spell_id: String)
 
@@ -18,6 +22,7 @@ const DAMAGE_COLORS: Dictionary[String, Color] = {
 	"fire": Color(1.0, 0.55, 0.15),
 	"cold": Color(0.55, 0.85, 1.0),
 	"force": Color(0.8, 0.6, 1.0),
+	"lightning": Color(0.75, 0.9, 1.0),
 }
 ## Side gap between projectiles of one cast at launch, px (looks only: Magic Missile darts fan out).
 const VOLLEY_GAP: float = 16.0
@@ -28,6 +33,9 @@ const UPGRADE_RADIUS: String = "radius"
 const UPGRADE_KINDS: PackedStringArray = [UPGRADE_DICE, UPGRADE_COOLDOWN, UPGRADE_RADIUS]
 ## Upgrades per spell at most, all kinds together (T-005; templates.md: «до 5 ступеней»).
 const MAX_UPGRADES: int = 5
+## Aura flash of Shocking Grasp: seconds and opacity (looks: «короткая вспышка-круг»).
+const AURA_FLASH_SECONDS: float = 0.18
+const AURA_FLASH_ALPHA: float = 0.55
 
 ## Spells known at the start (prototype.md §2: level 1 — Fire Bolt).
 @export var start_spells: PackedStringArray = ["fire_bolt"]
@@ -80,6 +88,18 @@ static func nearest_enemy(tree: SceneTree, from: Vector2) -> Enemy:
 	return best
 
 
+## Up to `count` living enemies nearest to a point, nearest first.
+static func nearest_enemies(tree: SceneTree, from: Vector2, count: int) -> Array[Enemy]:
+	var found: Array[Enemy] = []
+	for node: Node in tree.get_nodes_in_group(Enemy.GROUP):
+		var enemy: Enemy = node as Enemy
+		if enemy != null and not enemy.is_dead() and enemy.is_inside_tree():
+			found.append(enemy)
+	found.sort_custom(func(a: Enemy, b: Enemy) -> bool:
+		return from.distance_squared_to(a.global_position) < from.distance_squared_to(b.global_position))
+	return found.slice(0, count)
+
+
 ## Adds an auto spell from spells.csv. Returns false for an unknown, manual or known spell.
 func learn(id: String) -> bool:
 	if _known.has(id):
@@ -89,7 +109,7 @@ func learn(id: String) -> bool:
 		push_error("SpellCaster: unknown spell id '%s'" % id)
 		return false
 	if not is_castable(id):
-		push_error("SpellCaster: spell '%s' is not a projectile auto attack" % id)
+		push_error("SpellCaster: spell '%s' is not an auto attack" % id)
 		return false
 	if base_damage(id) == null:
 		return false
@@ -99,13 +119,20 @@ func learn(id: String) -> bool:
 	return true
 
 
-## True when this caster can already fire the spell: an auto attack with a projectile.
-## Shocking Grasp (aura) and Scorching Ray are not ready yet (T-007), so they are false.
+## True when this caster can fire the spell: an auto attack with a projectile, or an aura
+## (area circle around the hero — Shocking Grasp, T-007).
 static func is_castable(id: String) -> bool:
 	var row: Dictionary = Data.spells.get(id, {})
 	if row.is_empty() or row["trigger"] != "auto":
 		return false
-	return (row["params"] as Dictionary).has("projectile_speed")
+	return (row["params"] as Dictionary).has("projectile_speed") or is_aura(id)
+
+
+## True for an auto spell that hits everyone around the hero (area circle, no projectile).
+static func is_aura(id: String) -> bool:
+	var row: Dictionary = Data.spells.get(id, {})
+	return not row.is_empty() and row["trigger"] == "auto" and row["area"] == "circle" \
+		and not (row["params"] as Dictionary).has("projectile_speed")
 
 
 func knows(id: String) -> bool:
@@ -154,8 +181,8 @@ func cooldown_left(id: String) -> float:
 	return _cooldowns.get(id, 0.0)
 
 
-## Ticks cooldowns and fires every ready spell at the nearest enemy.
-## A ready spell with no target waits at 0 (no stored shots).
+## Ticks cooldowns and fires every ready spell at the nearest enemy (an aura — at everyone
+## in its radius). A ready spell with no target waits at 0 (no stored shots).
 func advance(delta: float) -> void:
 	if not active or world == null:
 		return
@@ -164,41 +191,93 @@ func advance(delta: float) -> void:
 		if left > 0.0:
 			_cooldowns[id] = left
 			continue
-		var target: Enemy = nearest_enemy(get_tree(), global_position)
-		if target == null:
-			_cooldowns[id] = 0.0
-			continue
-		cast(id, target)
+		if is_aura(id):
+			if pulse(id).is_empty():
+				_cooldowns[id] = 0.0
+				continue
+		else:
+			var target: Enemy = nearest_enemy(get_tree(), global_position)
+			if target == null:
+				_cooldowns[id] = 0.0
+				continue
+			cast(id, target)
 		_cooldowns[id] = left + cooldown_for(id)
+
+
+## Aura (Shocking Grasp, prototype.md §4): every living enemy whose circle touches radius_for(id)
+## around the hero takes its own hit (always hits, natural 20 — crit, D-028); a short flash
+## circle is shown. Nobody in reach — nothing happens. Returns [{"enemy", "amount", "is_crit"}].
+func pulse(id: String) -> Array[Dictionary]:
+	var row: Dictionary = Data.spells[id]
+	var radius: float = radius_for(id)
+	var damage: DamageDice = damage_for(id)
+	var result: Array[Dictionary] = []
+	for enemy: Enemy in Enemy.in_radius(get_tree(), global_position, radius):
+		var hit: Dictionary = damage.roll_hit(true)
+		result.append({"enemy": enemy, "amount": hit["amount"], "is_crit": hit["is_crit"]})
+		enemy.take_damage(hit["amount"], hit["is_crit"])
+	if result.is_empty():
+		return result
+	var flash: FadeRing = FadeRing.new()
+	flash.radius_from = radius * 0.5
+	flash.radius_to = radius
+	flash.filled = true
+	flash.color = Color(DAMAGE_COLORS.get(row["damage_type"], Color.WHITE), AURA_FLASH_ALPHA)
+	flash.duration = AURA_FLASH_SECONDS
+	add_child(flash)
+	spell_cast.emit(id)
+	return result
 
 
 ## Launches the projectiles of a spell at a target. Returns them (for tests).
 ## The number of projectiles comes from damage_dice: "3x1d4+1" → 3 (T-005: no darts param).
+## spread_targets (Scorching Ray): projectile i homes on the i-th of the nearest enemies
+## (target first), different ones while there are enough, then they repeat.
 func cast(id: String, target: Enemy) -> Array[Projectile]:
 	var row: Dictionary = Data.spells[id]
 	var params: Dictionary = row["params"]
 	var damage: DamageDice = damage_for(id)
 	var homing: bool = params.get("homing", false)
 	var count: int = damage.count
+	var spread: bool = params.get("spread_targets", false)
+	var targets: Array[Enemy] = [target]
+	if spread:
+		targets = spread_targets(target, count)
 	var aim: Vector2 = global_position.direction_to(target.global_position)
 	var result: Array[Projectile] = []
 	for i: int in count:
 		var projectile: Projectile = PROJECTILE_SCENE.instantiate() as Projectile
+		var own_target: Enemy = targets[i % targets.size()]
+		var own_aim: Vector2 = global_position.direction_to(own_target.global_position)
 		projectile.speed = float(params["projectile_speed"])
 		projectile.damage = damage
-		projectile.homing = homing
-		projectile.target = target
+		projectile.homing = homing or spread  # a spread ray follows its own target
+		projectile.target = own_target
 		# prototype.md §4: Magic Missile never misses and never crits.
 		projectile.can_crit = not homing
 		projectile.slow_fraction = float(params.get("slow", 0.0))
 		projectile.slow_seconds = float(params.get("slow_s", 0.0))
+		projectile.burning_damage = int(params.get("burning_dps", 0))
+		projectile.burning_seconds = float(params.get("burning_s", 0.0))
 		projectile.color = DAMAGE_COLORS.get(row["damage_type"], Color.WHITE)
-		projectile.direction = aim
-		projectile.rotation = aim.angle()
+		projectile.direction = own_aim
+		projectile.rotation = own_aim.angle()
 		world.add_child(projectile)
 		projectile.global_position = global_position + aim.orthogonal() * (i - (count - 1) / 2.0) * VOLLEY_GAP
 		result.append(projectile)
 	spell_cast.emit(id)
+	return result
+
+
+## Targets of a multi-target volley: `target` first, then the other nearest enemies;
+## at most `count`, never empty.
+func spread_targets(target: Enemy, count: int) -> Array[Enemy]:
+	var result: Array[Enemy] = [target]
+	for enemy: Enemy in nearest_enemies(get_tree(), global_position, count + 1):
+		if result.size() >= count:
+			break
+		if enemy != target:
+			result.append(enemy)
 	return result
 
 

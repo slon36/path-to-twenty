@@ -26,7 +26,7 @@ static func min_level(spell_id: String) -> int:
 
 
 ## All possible cards for a hero level. is_ready(spell_id) -> bool tells whether the spell's
-## behaviour exists; by default SpellCaster.is_castable (Shocking Grasp and Scorching Ray — T-007).
+## behaviour exists; by default SpellCaster.is_castable (all five since T-007).
 static func candidates(caster: SpellCaster, level: int, is_ready: Callable = Callable()) -> Array[Dictionary]:
 	var ready_check: Callable = is_ready
 	if not ready_check.is_valid():

@@ -3,7 +3,7 @@ fire_bolt,Fire Bolt,Огненный снаряд,wizard,0,evocation,auto,0,1.0,
 ray_of_frost,Ray of Frost,Луч холода,wizard,0,evocation,auto,0,1.5,1d8,cold,point,0,none,slowed −30% на 2 с,+1 кубик урона;перезарядка −15%,,SRD,"prototype.md, стартовое",в прототипе,projectile_speed=900;slow=0.3;slow_s=2;cantrip_scale_lvl=5
 shocking_grasp,Shocking Grasp,Электрошок,wizard,0,evocation,auto,0,2.0,1d8,lightning,circle,60,none,,+1 кубик урона;перезарядка −15%;радиус +20%,,SRD,"prototype.md, стартовое",в прототипе,cantrip_scale_lvl=5
 magic_missile,Magic Missile,Волшебная стрела,wizard,1,evocation,auto,0,3.0,3x1d4+1,force,point,0,none,,+1 кубик урона;перезарядка −15%,,SRD,"prototype.md, стартовое",в прототипе,homing=true;projectile_speed=450
-scorching_ray,Scorching Ray,Палящий луч,wizard,2,evocation,auto,0,4.0,3x2d6,fire,point,0,none,burning 1 урон/с на 3 с,+1 кубик урона;перезарядка −15%,Burning + Thunderwave → огненная волна +2d6 огнём,SRD,"prototype.md, стартовое",в прототипе,
-thunderwave,Thunderwave,Волна грома,wizard,1,evocation,manual,1,0,2d8,thunder,circle,120,CON,,,Burning + Thunderwave → огненная волна +2d6 огнём,SRD,"prototype.md, стартовое",в прототипе,knockback_px=150
+scorching_ray,Scorching Ray,Палящий луч,wizard,2,evocation,auto,0,4.0,3x2d6,fire,point,0,none,burning 1 урон/с на 3 с,+1 кубик урона;перезарядка −15%,Burning + Thunderwave → огненная волна +2d6 огнём,SRD,"prototype.md, стартовое",в прототипе,projectile_speed=900;spread_targets=true;burning_dps=1;burning_s=3
+thunderwave,Thunderwave,Волна грома,wizard,1,evocation,manual,1,0,2d8,thunder,circle,120,CON,,,Burning + Thunderwave → огненная волна +2d6 огнём,SRD,"prototype.md, стартовое",в прототипе,knockback_px=150;synergy_burning_dice=2d6
 misty_step,Misty Step,Туманный шаг,wizard,2,conjuration,manual,1,0,,,point,0,none,,,,SRD,"prototype.md, стартовое",в прототипе,teleport_px=200
-fireball,Fireball,Огненный шар,wizard,3,evocation,manual,1,0,8d6,fire,circle,150,DEX,,,,SRD,"prototype.md, стартовое",в прототипе,
+fireball,Fireball,Огненный шар,wizard,3,evocation,manual,1,0,8d6,fire,circle,150,DEX,,,,SRD,"prototype.md, стартовое",в прототипе,target_range_px=500;travel_s=0.25
