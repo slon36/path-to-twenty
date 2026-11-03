@@ -47,6 +47,7 @@ func test_first_rat_after_one_and_a_half_seconds() -> void:
 
 func test_no_more_than_150_alive() -> void:
 	var spawner: Spawner = _spawner()
+	spawner.spawn_ids = ["giant_rat", "wolf", "goblin_archer", "zombie"]  # stream roles only
 	for i: int in 1200:
 		spawner.advance(0.5)
 	assert_int(spawner.alive_count()).is_equal(150)
@@ -73,9 +74,11 @@ func test_enemies_come_in_by_first_minute() -> void:
 	assert_array(Array(spawner.available_ids(2.5))).contains_exactly(["giant_rat", "wolf", "zombie"])
 
 
-func test_only_giant_rat_by_default() -> void:
+# T-008: by default all four roles and the ogre; the boss is not spawned yet (T-010).
+func test_all_roles_but_boss_by_default() -> void:
 	var spawner: Spawner = _spawner()
-	assert_array(Array(spawner.available_ids(10.0))).contains_exactly(["giant_rat"])
+	assert_array(Array(spawner.available_ids(10.0))).contains_exactly(["giant_rat", "wolf", "goblin_archer", "zombie", "ogre"])
+	assert_bool(spawner.spawn_ids.has("bone_warden")).is_false()
 
 
 func test_stop_freezes_clock_and_enemies() -> void:
