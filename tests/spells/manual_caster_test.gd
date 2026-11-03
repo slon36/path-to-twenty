@@ -105,7 +105,7 @@ func test_thunderwave_rolls_die_then_lands() -> void:
 	assert_float(rat.health).is_less(1000.0)
 
 
-# (б) Misty Step opens on level 3, Fireball on level 5 (and says «soon» until T-007).
+# (б) Misty Step opens on level 3, Fireball on level 5 (T-007: from then on it works).
 func test_buttons_open_by_level() -> void:
 	var player: Player = _player()
 	var caster: ManualCaster = player.manual_caster
@@ -121,8 +121,9 @@ func test_buttons_open_by_level() -> void:
 	_level(player, 4)
 	assert_int(caster.try_cast(2)).is_equal(ManualCaster.Result.LOCKED)
 	_level(player, 5)
-	assert_int(caster.try_cast(2)).is_equal(ManualCaster.Result.NOT_READY)
-	assert_int(player.spell_slots.current(3)).is_equal(1)  # «soon» spends nothing
+	_rat(Vector2(200.0, 0.0))
+	assert_int(caster.try_cast(2)).is_equal(ManualCaster.Result.CAST)
+	assert_int(player.spell_slots.current(3)).is_equal(0)
 
 
 # (в) Multipliers of both modes on faces 1, 10, 11, 19, 20 (prototype.md §5).
