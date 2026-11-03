@@ -56,3 +56,13 @@ UI_DICE_MODE_BOTH,both ways,в обе стороны
 UI_CAST_FROM_LEVEL,from Lv. %d,с %d ур.
 UI_CAST_FIZZLE,fizzle!,пшик!
 UI_ELITE_INCOMING,An ogre approaches!,Приближается огр!
+DM_AMBUSH_NAME,Ambush,Засада
+DM_AMBUSH_DESC,Enemies +50%,Врагов +50%
+DM_RESTLESS_DEAD_NAME,Restless Dead,Неспокойные мёртвые
+DM_RESTLESS_DEAD_DESC,Enemies +20% speed,Враги +20% скорости
+DM_DM_SILENT_NAME,The DM Is Silent,Мастер молчит
+DM_DM_SILENT_DESC,Nothing happens,Ничего не происходит
+DM_GOLDEN_HOUR_NAME,Golden Hour,Золотой час
+DM_GOLDEN_HOUR_DESC,Experience ×2,Опыт ×2
+DM_INSPIRATION_NAME,Inspiration,Вдохновение
+DM_INSPIRATION_DESC,All spell slots restored,Все ячейки восстановлены

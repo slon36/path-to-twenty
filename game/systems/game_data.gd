@@ -1,5 +1,6 @@
 extends Node
-## Loads content tables data/spells.csv and data/enemies.csv into dictionaries by id (T-002).
+## Loads content tables data/spells.csv and data/enemies.csv into dictionaries by id (T-002);
+## T-009: and data/dm_rolls.csv (DM Roll events; its effect column is parsed like params).
 ## Registered as autoload "Data" (T-004; no class_name, conventions.md §4), loaded once at start.
 ## Columns — docs/templates.md («Заклинание», «Враг»). Values are kept as strings;
 ## the systems that use them convert numbers themselves. Exception: the spell column params
@@ -8,6 +9,7 @@ extends Node
 
 const SPELLS_PATH: String = "res://data/spells.csv"
 const ENEMIES_PATH: String = "res://data/enemies.csv"
+const DM_ROLLS_PATH: String = "res://data/dm_rolls.csv"
 
 const SPELL_COLUMNS: PackedStringArray = [
 	"id", "name_en", "name_ru", "class", "circle", "school", "trigger", "slot_cost",
@@ -19,24 +21,31 @@ const ENEMY_COLUMNS: PackedStringArray = [
 	"attack_pattern", "ac", "save_bonus", "first_minute", "spawn", "xp", "teaches", "source",
 	"numbers_from", "status",
 ]
+## DM Roll events (T-009, templates.md «Событие Броска Мастера»).
+const DM_ROLL_COLUMNS: PackedStringArray = ["face_from", "face_to", "id", "effect", "duration_s", "tone"]
 
 ## spell id → {column: value}
 var spells: Dictionary[String, Dictionary] = {}
 ## enemy id → {column: value}
 var enemies: Dictionary[String, Dictionary] = {}
+## DM Roll event id → {column: value}; effect is parsed into a Dictionary ("xp=2" → {"xp": 2}).
+var dm_rolls: Dictionary[String, Dictionary] = {}
 
 
 func _init() -> void:
 	load_all()
 
 
-## Loads both tables. Returns false if any table failed (details are in the output).
+## Loads all tables. Returns false if any table failed (details are in the output).
 func load_all() -> bool:
 	spells = load_table(SPELLS_PATH, SPELL_COLUMNS)
 	for id: String in spells:
 		spells[id]["params"] = parse_params(spells[id]["params"])
 	enemies = load_table(ENEMIES_PATH, ENEMY_COLUMNS)
-	return not spells.is_empty() and not enemies.is_empty()
+	dm_rolls = load_table(DM_ROLLS_PATH, DM_ROLL_COLUMNS)
+	for id: String in dm_rolls:
+		dm_rolls[id]["effect"] = parse_params(dm_rolls[id]["effect"])
+	return not spells.is_empty() and not enemies.is_empty() and not dm_rolls.is_empty()
 
 
 ## Parses the params column (templates.md): "projectile_speed=600;homing=true;slow=0.3" →

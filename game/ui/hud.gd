@@ -6,6 +6,7 @@ extends CanvasLayer
 ## T-006: manual spell buttons with slots (CastBar), cast die mode notice for 2 s (F2),
 ## white screen flash on a natural 20.
 ## T-008: plaque «An ogre approaches!» (UI_ELITE_INCOMING) for elite_seconds when the elite comes.
+## T-009: DM Roll plaque at the top centre (DmRollBanner; the main scene binds it to the DmRoll).
 
 signal play_again_pressed
 
@@ -42,6 +43,7 @@ var _elite_left: float = 0.0
 @onready var _dice_mode_label: Label = %DiceModeLabel
 @onready var _flash: ColorRect = %Flash
 @onready var _elite_label: Label = %EliteLabel
+@onready var dm_roll_banner: DmRollBanner = %DmRollBanner
 
 
 func _ready() -> void:

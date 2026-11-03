@@ -1,4 +1,4 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://game/main/main.gd" id="1_main"]
 [ext_resource type="Script" path="res://game/main/grid.gd" id="2_grid"]
@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://game/enemies/spawner.gd" id="4_spawner"]
 [ext_resource type="PackedScene" path="res://game/ui/hud.tscn" id="5_hud"]
 [ext_resource type="Script" path="res://game/main/shake_camera.gd" id="6_camera"]
+[ext_resource type="Script" path="res://game/systems/dm_roll.gd" id="7_dm_roll"]
 
 [node name="Main" type="Node2D"]
 process_mode = 3
@@ -30,6 +31,10 @@ script = ExtResource("2_grid")
 [node name="Spawner" type="Node2D" parent="."]
 process_mode = 1
 script = ExtResource("4_spawner")
+
+[node name="DmRoll" type="Node" parent="."]
+process_mode = 1
+script = ExtResource("7_dm_roll")
 
 [node name="Pickups" type="Node2D" parent="."]
 process_mode = 1

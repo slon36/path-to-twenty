@@ -72,6 +72,9 @@ var max_health: float = 1.0
 var health: float = 1.0
 ## px/s, column speed.
 var speed: float = 0.0
+## Speed multiplier of a DM Roll event (T-009, Restless Dead: 1.2); 1 — none. Set by the Spawner.
+## The ogre's charge keeps its own charge_speed.
+var speed_multiplier: float = 1.0
 ## Contact damage range, column damage ("1" or "8-12").
 var damage_min: int = 0
 var damage_max: int = 0
@@ -256,9 +259,10 @@ func slow_time_left() -> float:
 	return _slow_left
 
 
-## Speed with conditions applied, px/s.
+## Speed with conditions and the DM Roll multiplier applied, px/s.
 func current_speed() -> float:
-	return speed * (1.0 - _slow_fraction) if is_slowed() else speed
+	var base: float = speed * speed_multiplier
+	return base * (1.0 - _slow_fraction) if is_slowed() else base
 
 
 ## Burning (prototype.md §4, Scorching Ray): damage_per_second for seconds, the first tick

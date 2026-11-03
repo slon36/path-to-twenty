@@ -7,6 +7,8 @@ extends Node2D
 ## starting right at their first_minute; once: a single enemy exactly at first_minute (the ogre).
 ## A once enemy comes even at the cap (one extra body) — the elite must not be skipped.
 ## Roles with their own behaviour have their own scene (SCENES); archers get attacks_parent.
+## T-009 (DM Roll): spawn_rate_multiplier — enemies come that many times more often (Ambush 1.5);
+## set_enemy_speed_multiplier — speed of alive and new enemies (Restless Dead 1.2).
 
 signal enemy_spawned(enemy: Enemy)
 
@@ -40,6 +42,10 @@ var attacks_parent: Node = null
 ## Seconds since the run started. Stops when the run stops.
 var run_time: float = 0.0
 var running: bool = true
+## Spawn rate multiplier of a DM Roll event (T-009): every interval is divided by it; 1 — none.
+var spawn_rate_multiplier: float = 1.0
+## Speed multiplier of a DM Roll event for alive and new enemies (T-009); 1 — none.
+var enemy_speed_multiplier: float = 1.0
 
 var _timers: Dictionary[String, float] = {}
 ## Stream of other roles: run time of the next enemy, s.
@@ -112,12 +118,19 @@ func available_ids(run_minutes: float) -> PackedStringArray:
 	return result
 
 
-## Spawn interval of an enemy at a run time, s.
+## Spawn interval of an enemy at a run time, s (with spawn_rate_multiplier, T-009).
 func interval_for(id: String, seconds: float) -> float:
 	var row: Dictionary = Data.enemies.get(id, {})
-	if row.get("role", "") == "swarm":
-		return swarm_interval(seconds)
-	return other_interval
+	var interval: float = swarm_interval(seconds) if row.get("role", "") == "swarm" else other_interval
+	return interval / maxf(spawn_rate_multiplier, 0.01)
+
+
+## Sets the speed multiplier of every alive enemy and of the next ones (T-009, DM Roll).
+func set_enemy_speed_multiplier(value: float) -> void:
+	enemy_speed_multiplier = value
+	for enemy: Enemy in _alive:
+		if is_instance_valid(enemy):
+			enemy.speed_multiplier = value
 
 
 ## Swarm interval: linear from swarm_interval_start at 0 s to swarm_interval_end at swarm_ramp_seconds.
@@ -136,6 +149,7 @@ func spawn(id: String, ignore_cap: bool = false) -> Enemy:
 		enemy.free()
 		return null
 	enemy.target = target
+	enemy.speed_multiplier = enemy_speed_multiplier
 	var archer: GoblinArcher = enemy as GoblinArcher
 	if archer != null:
 		archer.attacks_parent = attacks_parent

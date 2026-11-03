@@ -1,0 +1,6 @@
+face_from,face_to,id,effect,duration_s,tone
+1,1,ambush,spawn_rate=1.5,15,bad
+2,7,restless_dead,enemy_speed=1.2,15,bad
+8,13,dm_silent,,0,neutral
+14,19,golden_hour,xp=2,15,good
+20,20,inspiration,refill_slots=true,0,good
