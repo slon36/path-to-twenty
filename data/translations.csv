@@ -2,3 +2,17 @@ keys,en,ru
 GAME_TITLE,Path to Twenty,Путь к Двадцати
 UI_HINT_MOVE,Move: WASD / Arrows / Left stick,Движение: WASD / стрелки / левый стик
 UI_HINT_LANGUAGE,L — switch language,L — сменить язык
+SPELL_FIRE_BOLT_NAME,Fire Bolt,Огненный снаряд
+SPELL_RAY_OF_FROST_NAME,Ray of Frost,Луч холода
+SPELL_SHOCKING_GRASP_NAME,Shocking Grasp,Электрошок
+SPELL_MAGIC_MISSILE_NAME,Magic Missile,Волшебная стрела
+SPELL_SCORCHING_RAY_NAME,Scorching Ray,Палящий луч
+SPELL_THUNDERWAVE_NAME,Thunderwave,Волна грома
+SPELL_MISTY_STEP_NAME,Misty Step,Туманный шаг
+SPELL_FIREBALL_NAME,Fireball,Огненный шар
+ENEMY_GIANT_RAT_NAME,Giant Rat,Гигантская крыса
+ENEMY_WOLF_NAME,Wolf,Волк
+ENEMY_GOBLIN_ARCHER_NAME,Goblin Archer,Гоблин-лучник
+ENEMY_ZOMBIE_NAME,Zombie,Зомби
+ENEMY_OGRE_NAME,Ogre,Огр
+ENEMY_BONE_WARDEN_NAME,Bone Warden,Костяной страж

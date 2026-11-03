@@ -1,0 +1,103 @@
+extends GdUnitTestSuite
+## GameData (T-002): 8 spells and 6 enemies from prototype.md, all template columns,
+## name keys in translations.csv, error on a missing column.
+
+const TRANSLATIONS_PATH: String = "res://data/translations.csv"
+const BROKEN_PATH: String = "user://t002_broken_enemies.csv"
+
+
+func after() -> void:
+	if FileAccess.file_exists(BROKEN_PATH):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(BROKEN_PATH))
+
+
+func _loaded() -> GameData:
+	var data: GameData = GameData.new()
+	assert_bool(data.load_all()).is_true()
+	return data
+
+
+func _translation_keys() -> Dictionary:
+	var keys: Dictionary = {}
+	var file: FileAccess = FileAccess.open(TRANSLATIONS_PATH, FileAccess.READ)
+	assert_object(file).is_not_null()
+	file.get_csv_line()  # header keys,en,ru
+	while not file.eof_reached():
+		var line: PackedStringArray = file.get_csv_line()
+		if line.size() == 3:
+			keys[line[0]] = line
+	return keys
+
+
+func test_exactly_8_spells_and_6_enemies() -> void:
+	var data: GameData = _loaded()
+	assert_int(data.spells.size()).is_equal(8)
+	assert_int(data.enemies.size()).is_equal(6)
+	assert_array(data.spells.keys()).contains_exactly_in_any_order([
+		"fire_bolt", "ray_of_frost", "shocking_grasp", "magic_missile",
+		"scorching_ray", "thunderwave", "misty_step", "fireball",
+	])
+	assert_array(data.enemies.keys()).contains_exactly_in_any_order([
+		"giant_rat", "wolf", "goblin_archer", "zombie", "ogre", "bone_warden",
+	])
+
+
+func test_every_row_has_all_columns() -> void:
+	var data: GameData = _loaded()
+	for id: String in data.spells:
+		var row: Dictionary = data.spells[id]
+		for column: String in GameData.SPELL_COLUMNS:
+			assert_bool(row.has(column)).override_failure_message("spell %s: no column %s" % [id, column]).is_true()
+		assert_str(row["id"]).is_equal(id)
+	for id: String in data.enemies:
+		var row: Dictionary = data.enemies[id]
+		for column: String in GameData.ENEMY_COLUMNS:
+			assert_bool(row.has(column)).override_failure_message("enemy %s: no column %s" % [id, column]).is_true()
+		assert_str(row["id"]).is_equal(id)
+
+
+func test_spot_values_from_prototype() -> void:
+	var data: GameData = _loaded()
+	assert_str(data.spells["fireball"]["damage_dice"]).is_equal("8d6")
+	assert_str(data.spells["fireball"]["save"]).is_equal("DEX")
+	assert_str(data.spells["thunderwave"]["trigger"]).is_equal("manual")
+	assert_str(data.spells["fire_bolt"]["numbers_from"]).is_equal("prototype.md, стартовое")
+	assert_str(data.spells["fire_bolt"]["status"]).is_equal("в прототипе")
+	assert_str(data.enemies["ogre"]["hp_at_min1"]).is_equal("200")
+	assert_str(data.enemies["zombie"]["ac"]).is_equal("8")
+
+
+func test_every_id_has_name_keys_in_en_and_ru() -> void:
+	var data: GameData = _loaded()
+	var keys: Dictionary = _translation_keys()
+	var expected: Array[String] = []
+	for id: String in data.spells:
+		expected.append("SPELL_%s_NAME" % id.to_upper())
+	for id: String in data.enemies:
+		expected.append("ENEMY_%s_NAME" % id.to_upper())
+	for key: String in expected:
+		assert_bool(keys.has(key)).override_failure_message("no translation key %s" % key).is_true()
+		if keys.has(key):
+			var line: PackedStringArray = keys[key]
+			assert_str(line[1].strip_edges()).override_failure_message("%s: empty en" % key).is_not_empty()
+			assert_str(line[2].strip_edges()).override_failure_message("%s: empty ru" % key).is_not_empty()
+
+
+func test_names_match_csv() -> void:
+	var data: GameData = _loaded()
+	var keys: Dictionary = _translation_keys()
+	assert_str(keys["SPELL_FIREBALL_NAME"][1]).is_equal(data.spells["fireball"]["name_en"])
+	assert_str(keys["SPELL_FIREBALL_NAME"][2]).is_equal("Огненный шар")
+	assert_str(keys["ENEMY_GIANT_RAT_NAME"][2]).is_equal(data.enemies["giant_rat"]["name_ru"])
+
+
+func test_missing_column_is_reported() -> void:
+	var file: FileAccess = FileAccess.open(BROKEN_PATH, FileAccess.WRITE)
+	file.store_line("id,name_en,name_ru")
+	file.store_line("giant_rat,Giant Rat,Гигантская крыса")
+	file.close()
+	var result: Array = []
+	await assert_error(func() -> void: result.append(GameData.load_table(BROKEN_PATH, GameData.ENEMY_COLUMNS))) \
+		.is_push_error("GameData: %s is missing columns: role, hp_at_min1, hp_growth_per_min, speed, damage, attack_pattern, ac, save_bonus, first_minute, teaches, source, numbers_from, status" % BROKEN_PATH)
+	assert_int(result.size()).is_equal(1)
+	assert_bool((result[0] as Dictionary).is_empty()).is_true()
