@@ -36,7 +36,7 @@ static func candidates(caster: SpellCaster, level: int, is_ready: Callable = Cal
 		if caster.knows(id) or level < min_level(id) or not ready_check.call(id):
 			continue
 		result.append({"type": TYPE_SPELL, "spell_id": id})
-	for id: String in caster.known_spells():
+	for id: String in caster.upgradable_spells():
 		for kind: String in SpellCaster.UPGRADE_KINDS:
 			if caster.can_upgrade(id, kind):
 				result.append({"type": TYPE_UPGRADE, "spell_id": id, "upgrade": kind})
