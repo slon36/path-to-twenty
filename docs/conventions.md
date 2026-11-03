@@ -85,8 +85,24 @@ docs/                  ← документы дизайна (главная к�
 ## 9. Тесты
 - Фреймворк: gdUnit4 (версия, совместимая с 4.7.x; если нет — GUT, записать в отчёт).
 - Тест на каждую систему с логикой: броски, урон, опыт, загрузка CSV, перевод.
-- Запуск без окна (уточнить в T-001 и записать сюда точную команду):
-  `godot --headless --path . -s res://addons/gdUnit4/bin/GdUnitCmdTool.gd -a res://tests`
+- Версия: gdUnit4 **6.2.3** (поддерживает Godot 4.7.x), лежит в `addons/gdUnit4/`.
+- Запуск без окна (проверено в T-001 на Godot 4.7.2 Linux). Сначала импорт, потом тесты:
+  ```
+  godot --headless --path . --import
+  godot --headless --path . -s -d --remote-debug tcp://127.0.0.1:0 res://addons/gdUnit4/bin/GdUnitCmdTool.gd -a res://tests --ignoreHeadlessMode -c
+  ```
+  - `--ignoreHeadlessMode` обязателен: без него gdUnit4 в `--headless` завершается с кодом 103.
+    Тесты не должны опираться на `InputEvent` — в headless они не доставляются;
+    ввод имитировать через `Input.action_press()`.
+  - `-d --remote-debug tcp://127.0.0.1:0` — как в `addons/gdUnit4/runtest.sh`: при ошибке
+    разбора скрипта не зависает в консольном отладчике. Строка
+    `ERROR: Remote Debugger: Unable to connect to host '127.0.0.1:0'` в начале — ожидаемая.
+  - `-c` — не перезаписывать отчёты; отчёты пишутся в `reports/` (в git не идёт).
+  - Код выхода: 0 — все тесты прошли, 100 — есть упавшие, 103 — ошибка запуска.
+- Дымовой запуск главной сцены: `godot --headless --path . --quit-after 120`
+  (120 кадров; в выводе не должно быть `ERROR` и `WARNING`).
+- На Mac `godot` = `/Applications/Godot.app/Contents/MacOS/Godot`.
+  В редакторе тесты запускаются из панели GdUnit (плагин включён в project.godot).
 
 ## 10. Git и файлы
 - В репозиторий: `*.tscn`, `*.gd`, `*.tres`, `*.import`, `project.godot`, `data/`, `assets/`.
