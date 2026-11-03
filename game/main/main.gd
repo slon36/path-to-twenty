@@ -3,28 +3,49 @@ extends Node2D
 ## Run (T-003): new Dice seed, spawner, hero health in the HUD, game over and «Play again».
 ## Auto spells (T-004): projectiles go to Attacks, damage numbers to Effects; F4 learns the next spell.
 ## toggle_language switches en/ru.
+## Levels (T-005): a dead enemy drops an experience crystal into Pickups; a new level pauses the
+## game (Main keeps running with process_mode ALWAYS, the world children are PAUSABLE) and shows
+## the level-up choice; several levels at once are shown one after another.
+## Bot (T-005 step 9): user arguments `-- --bot [--seed=N]` — the hero stands still and always
+## takes the first card; level times and the death time are printed with the prefix "BOT".
 
 const LOCALES: PackedStringArray = ["en", "ru"]
 const DAMAGE_NUMBER_SCRIPT: GDScript = preload("res://game/spells/damage_number.gd")
 ## Damage number appears this high above the enemy centre, px.
 const DAMAGE_NUMBER_OFFSET: float = 20.0
+const XP_GEM_SCENE: PackedScene = preload("res://game/enemies/xp_gem.tscn")
+## Target time of each level from prototype.md §2, s (for the bot log only).
+const LEVEL_TARGET_SECONDS: Dictionary[int, float] = {
+	2: 20.0, 3: 45.0, 4: 75.0, 5: 110.0, 6: 150.0, 7: 195.0, 8: 240.0, 9: 285.0,
+}
 
 ## Seed of this run's Dice (from the system time).
 var run_seed: int = 0
 
 var _game_over: bool = false
 var _restarting: bool = false
+## Bot mode: stand still, take the first card, print the log.
+var bot_mode: bool = false
+## Levels waiting for their choice: {"level": int, "rewards": Array[Dictionary]}.
+var _pending_levels: Array[Dictionary] = []
+## Cards on screen now.
+var _cards: Array[Dictionary] = []
+## Experience dropped by dead enemies this run (bot log: dropped vs collected).
+var _xp_dropped: int = 0
 
 @onready var _grid: Node2D = $Grid
 @onready var _player: Player = $Player
 @onready var _spawner: Spawner = $Spawner
 @onready var _attacks: Node2D = $Attacks
+@onready var _pickups: Node2D = $Pickups
 @onready var _effects: Node2D = $Effects
 @onready var _hud: Hud = $Hud
 
 
 func _ready() -> void:
-	run_seed = new_run_seed()
+	var args: PackedStringArray = OS.get_cmdline_user_args()
+	bot_mode = args.has("--bot")
+	run_seed = seed_from_args(args, new_run_seed())
 	Dice.set_seed(run_seed)
 	_player.global_position = Vector2.ZERO
 	_grid.set_center(_player.global_position)
@@ -34,8 +55,14 @@ func _ready() -> void:
 	_player.health_changed.connect(_hud.set_health)
 	_player.died.connect(_on_player_died)
 	_hud.play_again_pressed.connect(play_again)
+	_player.experience.changed.connect(_hud.set_experience)
+	_player.leveled_up.connect(_on_player_leveled_up)
+	_hud.level_up_panel.card_chosen.connect(_on_card_chosen)
 	_player.reset_health()
+	_hud.set_experience(0, _player.level, 0.0)
 	_hud.set_time(_spawner.run_time)
+	if bot_mode:
+		print("BOT start seed=%d" % run_seed)
 
 
 func _process(_delta: float) -> void:
@@ -47,7 +74,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"toggle_language"):
 		toggle_language()
 		get_viewport().set_input_as_handled()
-	elif event.is_action_pressed(&"debug_learn_spell"):
+	elif event.is_action_pressed(&"debug_learn_spell") and not get_tree().paused:
 		_player.spell_caster.learn_next_debug()
 		get_viewport().set_input_as_handled()
 	elif _game_over and event.is_action_pressed(&"play_again"):
@@ -58,6 +85,14 @@ func _unhandled_input(event: InputEvent) -> void:
 ## Seed from the system time, milliseconds (T-003: new seed every run).
 static func new_run_seed() -> int:
 	return int(Time.get_unix_time_from_system() * 1000.0)
+
+
+## --seed=N from the user arguments, otherwise fallback.
+static func seed_from_args(args: PackedStringArray, fallback: int) -> int:
+	for arg: String in args:
+		if arg.begins_with("--seed=") and arg.trim_prefix("--seed=").is_valid_int():
+			return arg.trim_prefix("--seed=").to_int()
+	return fallback
 
 
 ## Switches between English and Russian.
@@ -87,8 +122,76 @@ func show_damage_number(at: Vector2, amount: int, is_crit: bool) -> DamageNumber
 	return number
 
 
+## Drops an experience crystal with the enemy's xp at a point (T-005). Returns it (for tests).
+## Added deferred: enemies die inside physics callbacks, where a new Area2D cannot be added.
+func drop_xp_gem(at: Vector2, amount: int) -> XpGem:
+	if amount <= 0:
+		return null
+	_xp_dropped += amount
+	var gem: XpGem = XP_GEM_SCENE.instantiate() as XpGem
+	gem.amount = amount
+	gem.target = _player
+	gem.position = at
+	_pickups.add_child.call_deferred(gem)
+	return gem
+
+
+func is_choosing_level() -> bool:
+	return _hud.level_up_panel.is_open()
+
+
+## Cards on screen now (for tests).
+func current_cards() -> Array[Dictionary]:
+	return _cards.duplicate()
+
+
+## Shows the next waiting level: pauses the game and opens the cards. Without cards (nothing
+## left to learn or upgrade) the level is skipped; when no level waits, the game goes on.
+func _show_next_level() -> void:
+	while not _pending_levels.is_empty():
+		var next: Dictionary = _pending_levels.pop_front()
+		_cards = LevelUpChoices.roll(_player.spell_caster, next["level"])
+		if _cards.is_empty():
+			continue
+		get_tree().paused = true
+		_hud.level_up_panel.open(next["level"], _cards, next["rewards"], _player.spell_caster)
+		if bot_mode:
+			_log_bot_level(next["level"], next["rewards"])
+			_hud.level_up_panel.choose.call_deferred(0)
+		return
+	_cards = []
+	get_tree().paused = false
+
+
+func _log_bot_level(level: int, rewards: Array[Dictionary]) -> void:
+	var card_names: PackedStringArray = []
+	for card: Dictionary in _cards:
+		card_names.append("%s:%s" % [card["spell_id"], card.get("upgrade", "new")])
+	print("BOT level %d at %.1f s (target %.0f s) hp %d/%d cards [%s] rewards %d" % [
+		level, _spawner.run_time, LEVEL_TARGET_SECONDS.get(level, -1.0),
+		_player.health, _player.max_health, ", ".join(card_names), rewards.size(),
+	])
+
+
+func _on_player_leveled_up(level: int, rewards: Array[Dictionary]) -> void:
+	_pending_levels.append({"level": level, "rewards": rewards})
+	if not is_choosing_level():
+		_show_next_level()
+
+
+func _on_card_chosen(index: int) -> void:
+	if index >= 0 and index < _cards.size():
+		LevelUpChoices.apply(_cards[index], _player.spell_caster)
+	_show_next_level()
+
+
 func _on_enemy_spawned(enemy: Enemy) -> void:
 	enemy.damaged.connect(_on_enemy_damaged)
+	enemy.died.connect(_on_enemy_died)
+
+
+func _on_enemy_died(enemy: Enemy) -> void:
+	drop_xp_gem(enemy.global_position, enemy.xp)
 
 
 func _on_enemy_damaged(enemy: Enemy, amount: int, is_crit: bool) -> void:
@@ -100,3 +203,15 @@ func _on_player_died() -> void:
 	_spawner.stop()
 	_player.spell_caster.active = false
 	_hud.show_game_over(_spawner.run_time)
+	if bot_mode:
+		print("BOT died at %.1f s level %d" % [_spawner.run_time, _player.level])
+
+
+func _exit_tree() -> void:
+	if get_tree().paused:
+		get_tree().paused = false
+	if bot_mode:
+		print("BOT end at %.1f s level %d xp collected %d dropped %d alive %s" % [
+			_spawner.run_time, _player.level, _player.experience.total, _xp_dropped,
+			str(not _player.is_dead()),
+		])

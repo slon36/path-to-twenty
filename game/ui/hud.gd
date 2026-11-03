@@ -2,12 +2,14 @@ class_name Hud
 extends CanvasLayer
 ## Battle HUD (T-003): title and hints (T-001), hero health, run timer m:ss,
 ## game over panel with survived time and «Play again». All texts through tr().
+## T-005: experience bar, «Lv. N» and the level-up panel (LevelUpPanel).
 
 signal play_again_pressed
 
 var _health: int = 0
 var _max_health: int = 0
 var _survived_seconds: float = 0.0
+var _level: int = 1
 
 @onready var _title_label: Label = %TitleLabel
 @onready var _hint_label: Label = %HintLabel
@@ -18,6 +20,9 @@ var _survived_seconds: float = 0.0
 @onready var _survived_label: Label = %SurvivedLabel
 @onready var _play_again_button: Button = %PlayAgainButton
 @onready var _play_again_hint: Label = %PlayAgainHint
+@onready var _xp_bar: ProgressBar = %XpBar
+@onready var _level_label: Label = %LevelLabel
+@onready var level_up_panel: LevelUpPanel = %LevelUpPanel
 
 
 func _ready() -> void:
@@ -44,6 +49,21 @@ func set_health(current: int, maximum: int) -> void:
 	_hp_label.text = hp_text()
 
 
+## Experience bar (progress 0..1 inside the level) and «Lv. N».
+func set_experience(_total: int, level: int, progress: float) -> void:
+	_level = level
+	_xp_bar.value = progress
+	_level_label.text = level_text()
+
+
+func xp_progress() -> float:
+	return _xp_bar.value
+
+
+func level_text() -> String:
+	return tr("UI_LEVEL") % _level
+
+
 func set_time(seconds: float) -> void:
 	_time_label.text = format_time(seconds)
 
@@ -67,6 +87,7 @@ func _update_texts() -> void:
 	_title_label.text = tr("GAME_TITLE")
 	_hint_label.text = tr("UI_HINT_MOVE") + "\n" + tr("UI_HINT_LANGUAGE")
 	_hp_label.text = hp_text()
+	_level_label.text = level_text()
 	_game_over_label.text = tr("UI_GAME_OVER")
 	_survived_label.text = tr("UI_TIME_SURVIVED") % format_time(_survived_seconds)
 	_play_again_button.text = tr("UI_PLAY_AGAIN")
