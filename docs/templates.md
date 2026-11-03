@@ -1,5 +1,5 @@
 # Templates — шаблоны контента
-_Версия: 1.0 · обновлено: 2026-11-03_
+_Версия: 1.1 · обновлено: 2026-11-03 · правки по T-002_
 
 > Любой новый контент описывается по этим шаблонам — так документы остаются единообразными,
 > а Claude Code может переносить их в данные игры без догадок.
@@ -26,7 +26,7 @@ ID: wizard
 Статус: черновик / в прототипе / утверждено
 ```
 
-## Заклинание (строка в docs/spells.csv)
+## Заклинание (строка в data/spells.csv — эту таблицу читает игра)
 Колонки:
 `id, name_en, name_ru, class, circle (0–9), school, trigger (auto|manual), slot_cost,
 cooldown_s, damage_dice, damage_type, area (point|line|circle|cone), radius_px,
@@ -34,10 +34,13 @@ save (none|DEX|CON|WIS…), condition, upgrades (через ;), synergy, source 
 - circle 0 = заговор (без ячейки).
 - upgrades: до 5 ступеней, каждая — одно изменение («+1d6 урона», «радиус +20%»).
 - synergy: с чем сочетается («Burning + Wind → огненный смерч»).
+- slot_cost: число ячеек; damage_dice для нескольких снарядов — «3x1d4+1».
+- params (появится в T-004): особые параметры через `;` в виде `ключ=значение`,
+  например `teleport_px=200`, `knockback_px=150`, `homing=true`, `cantrip_scale_lvl=5`.
 
-## Враг (строка в docs/enemies.csv)
+## Враг (строка в data/enemies.csv — эту таблицу читает игра)
 Колонки:
-`id, name_en, name_ru, role (swarm|fast|ranged|tank|exploder|summoner|elite|special),
+`id, name_en, name_ru, role (swarm|fast|ranged|tank|exploder|summoner|elite|boss|special),
 hp_at_min1, hp_growth_per_min, speed, damage, attack_pattern, ac, save_bonus,
 first_minute, teaches, source (SRD|own), numbers_from, status`
 
