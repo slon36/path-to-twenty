@@ -89,6 +89,15 @@ func spend(circle: int, cost: int = 1) -> bool:
 	return true
 
 
+## Fills every open circle at once (T-009, DM Roll «Inspiration»); recharges in progress reset.
+func refill_all() -> void:
+	_ensure_arrays()
+	for i: int in circles():
+		_current[i] = maximum(i + 1)
+		_timers[i] = 0.0
+	changed.emit()
+
+
 ## Ticks the recharge of every circle that is not full.
 func advance(delta: float) -> void:
 	_ensure_arrays()

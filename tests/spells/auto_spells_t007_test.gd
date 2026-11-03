@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
 ## Scorching Ray and Shocking Grasp (T-007): 3 rays at different nearest enemies, Burning on hit,
-## cooldown 4 s (г); Shocking Grasp hits everyone in 60 px and nobody beyond, «radius +20%»
-## gives 72 px, Ruin +2 lightning and the cantrip growth on level 5 (д).
+## cooldown 4 s (г); Shocking Grasp hits everyone in 90 px (T-009: was 60) and nobody beyond,
+## «radius +20%» gives 108 px, Ruin +2 lightning and the cantrip growth on level 5 (д).
 
 const ENEMY_SCENE: PackedScene = preload("res://game/enemies/enemy.tscn")
 const FRAME: float = 1.0 / 60.0
@@ -101,14 +101,15 @@ func test_scorching_ray_cooldown_4_s() -> void:
 	assert_int(casts.size()).is_equal(3)
 
 
-# (д) Shocking Grasp hits every enemy whose circle is within 60 px and nobody beyond.
-func test_shocking_grasp_hits_all_in_60_px_only() -> void:
+# (д) Shocking Grasp hits every enemy whose circle is within 90 px and nobody beyond
+# (T-009 step 1а: 60 → 90 px).
+func test_shocking_grasp_hits_all_in_90_px_only() -> void:
 	var caster: SpellCaster = _caster(["shocking_grasp"])
-	assert_float(caster.radius_for("shocking_grasp")).is_equal(60.0)
+	assert_float(caster.radius_for("shocking_grasp")).is_equal(90.0)
 	var near: Array[Enemy] = [
-		_rat(Vector2(30.0, 0.0)), _rat(Vector2(0.0, -50.0)), _rat(Vector2(-60.0 - 12.0 + 1.0, 0.0)),
+		_rat(Vector2(30.0, 0.0)), _rat(Vector2(0.0, -80.0)), _rat(Vector2(-90.0 - 12.0 + 1.0, 0.0)),
 	]
-	var far: Enemy = _rat(Vector2(0.0, 60.0 + 12.0 + 2.0))
+	var far: Enemy = _rat(Vector2(0.0, 90.0 + 12.0 + 2.0))
 	var hits: Array[Dictionary] = caster.pulse("shocking_grasp")
 	var hit_enemies: Array = hits.map(func(h: Dictionary) -> Enemy: return h["enemy"])
 	assert_array(hit_enemies).contains_exactly_in_any_order(near)
@@ -119,14 +120,14 @@ func test_shocking_grasp_hits_all_in_60_px_only() -> void:
 		assert_int(hit["amount"]).is_between(1, 16)  # 1d8, crit 2d8
 
 
-# (д) «Radius +20%» makes it 72 px: the enemy at 80 px is now reached.
-func test_shocking_grasp_radius_upgrade_72_px() -> void:
+# (д) «Radius +20%» makes it 108 px: the enemy at 115 px is now reached.
+func test_shocking_grasp_radius_upgrade_108_px() -> void:
 	var caster: SpellCaster = _caster(["shocking_grasp"])
-	var rat: Enemy = _rat(Vector2(80.0, 0.0))  # reach 60 + 12 = 72 < 80
+	var rat: Enemy = _rat(Vector2(115.0, 0.0))  # reach 90 + 12 = 102 < 115
 	assert_array(caster.pulse("shocking_grasp")).is_empty()
 	assert_bool(caster.upgrade("shocking_grasp", SpellCaster.UPGRADE_RADIUS)).is_true()
-	assert_float(caster.radius_for("shocking_grasp")).is_equal_approx(72.0, 0.0001)
-	assert_int(caster.pulse("shocking_grasp").size()).is_equal(1)  # reach 72 + 12 = 84
+	assert_float(caster.radius_for("shocking_grasp")).is_equal_approx(108.0, 0.0001)
+	assert_int(caster.pulse("shocking_grasp").size()).is_equal(1)  # reach 108 + 12 = 120
 	assert_float(rat.health).is_less(1000.0)
 
 

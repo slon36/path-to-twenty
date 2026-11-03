@@ -17,6 +17,8 @@ extends Node2D
 ## Measuring flags (conventions.md §9): --immortal — the hero loses no health; --collect-all —
 ## a dead enemy's experience counts at once, without a crystal. Without them nothing changes.
 ## The bot log also prints when the elite came and how long it lived.
+## T-009: DM Roll (DmRoll) follows the Spawner's run clock and rolls at 0:30, 1:30, …; the HUD
+## plaque shows it; Golden Hour multiplies the experience of new crystals. Bot log: «BOT dm roll».
 
 const LOCALES: PackedStringArray = ["en", "ru"]
 const DAMAGE_NUMBER_SCRIPT: GDScript = preload("res://game/spells/damage_number.gd")
@@ -58,6 +60,7 @@ var _xp_dropped: int = 0
 @onready var _grid: Node2D = $Grid
 @onready var _player: Player = $Player
 @onready var _spawner: Spawner = $Spawner
+@onready var _dm_roll: DmRoll = $DmRoll
 @onready var _attacks: Node2D = $Attacks
 @onready var _enemy_attacks: Node2D = $EnemyAttacks
 @onready var _pickups: Node2D = $Pickups
@@ -93,6 +96,10 @@ func _ready() -> void:
 	_player.manual_caster.natural_20.connect(_on_natural_20)
 	_player.manual_caster.exploded.connect(_on_exploded)
 	_hud.cast_bar.bind(_player.manual_caster)
+	_dm_roll.spawner = _spawner
+	_dm_roll.slots = _player.spell_slots
+	_dm_roll.rolled.connect(_on_dm_rolled)
+	_hud.dm_roll_banner.bind(_dm_roll)
 	if bot_mode:
 		print("BOT start seed=%d immortal=%s collect_all=%s" % [run_seed, str(immortal), str(collect_all)])
 
@@ -197,9 +204,11 @@ func show_damage_number(at: Vector2, amount: int, is_crit: bool, is_synergy: boo
 ## Drops an experience crystal with the enemy's xp at a point (T-005). Returns it (for tests).
 ## Added deferred: enemies die inside physics callbacks, where a new Area2D cannot be added.
 ## With --collect-all (T-008) the experience is added at once and no crystal drops (null).
+## T-009: during Golden Hour the crystal carries amount × the DM Roll xp multiplier (×2).
 func drop_xp_gem(at: Vector2, amount: int) -> XpGem:
 	if amount <= 0:
 		return null
+	amount = roundi(amount * _dm_roll.xp_multiplier)
 	_xp_dropped += amount
 	if collect_all:
 		_player.add_xp.call_deferred(amount)
@@ -259,6 +268,11 @@ func _on_card_chosen(index: int) -> void:
 	if index >= 0 and index < _cards.size():
 		LevelUpChoices.apply(_cards[index], _player.spell_caster)
 	_show_next_level()
+
+
+func _on_dm_rolled(face: int, event_id: String) -> void:
+	if bot_mode:
+		print("BOT dm roll %d %s at %.1f s" % [face, event_id, _spawner.run_time])
 
 
 func _on_enemy_spawned(enemy: Enemy) -> void:
