@@ -15,7 +15,8 @@ extends Node2D
 ## the explosion asks for a strong camera shake (exploded). Saving throw bonus — Enemy.save_bonus.
 ## Synergy (D-031): Thunderwave on a Burning enemy always adds synergy_burning_dice fire damage,
 ## shown as a separate orange number. T-008 (prototype.md §4 v1.6): it is fire, so it gets the
-## fire type bonus (Ruin +2), and a natural 20 of the cast doubles its dice too.
+## fire type bonus (Ruin +2), and a natural 20 of the cast doubles its dice too; T-009: and the
+## face multiplier of the cast (×1.1 on 11–19).
 
 signal spell_cast(spell_id: String)
 ## A cast did not happen: button 0..2 and the reason (Result).
@@ -268,7 +269,8 @@ func enemies_in_radius(center: Vector2, radius: float) -> Array[Enemy]:
 ## Thunderwave (prototype.md §4): damage is rolled once; every enemy in the circle makes
 ## a saving throw (d20 + save_bonus ≥ DC — half damage) and is knocked back by knockback_px.
 ## Synergy (D-031): an enemy that was Burning also takes synergy_burning_dice fire damage
-## (rolled once per cast, no save, always; + fire type bonus; dice ×2 on a natural 20)
+## (rolled once per cast, no save, always; + fire type bonus; dice ×2 on a natural 20;
+## the face multiplier of the cast, T-009)
 ## as a separate orange number.
 ## Returns [{"enemy", "save", "saved", "amount", "synergy"}] in hit order (for tests).
 func thunderwave(face: int, mode: DiceMode, center: Vector2) -> Array[Dictionary]:
@@ -280,7 +282,7 @@ func thunderwave(face: int, mode: DiceMode, center: Vector2) -> Array[Dictionary
 	var dc: int = save_dc()
 	var distance: float = float(params.get("knockback_px", 0))
 	var targets: Array[Enemy] = enemies_in_radius(center, radius)
-	var synergy: int = _roll_synergy(params, targets, face)
+	var synergy: int = _roll_synergy(params, targets, face, mode)
 	var result: Array[Dictionary] = []
 	for enemy: Enemy in targets:
 		var was_burning: bool = enemy.is_burning()
@@ -300,12 +302,14 @@ func thunderwave(face: int, mode: DiceMode, center: Vector2) -> Array[Dictionary
 
 ## Synergy damage of one Thunderwave: synergy_burning_dice rolled once when any target is Burning.
 ## Gets the fire type bonus (Ruin) and doubles its dice on a natural 20 of the cast (T-008).
-func _roll_synergy(params: Dictionary, targets: Array[Enemy], face: int) -> int:
+## T-009: the synergy is part of the cast, so the face multiplier of the cast applies to it too
+## (prototype.md §4: ×1.1 on 11–19 in «only up»; ×0.5 on a 1 in «both ways»), rounded like the cast.
+func _roll_synergy(params: Dictionary, targets: Array[Enemy], face: int, mode: DiceMode) -> int:
 	var text: String = str(params.get("synergy_burning_dice", ""))
 	if text.is_empty() or not targets.any(func(enemy: Enemy) -> bool: return enemy.is_burning()):
 		return 0
 	var dice: DamageDice = synergy_dice(text)
-	return dice.roll(doubles_dice(face)) if dice != null else 0
+	return roll_damage(dice, face, mode) if dice != null else 0
 
 
 ## Synergy dice with the fire type bonus of the hero (Ruin from level 3: 2d6 → 2d6+2).

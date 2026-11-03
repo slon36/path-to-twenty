@@ -11,6 +11,8 @@ extends Node2D
 ## ones while there are enough; burning_dps / burning_s — Burning on hit) and Shocking Grasp
 ## (area circle: an aura that hits every enemy in radius_px around the hero, waits ready until
 ## an enemy is close).
+## T-009: «nearest» means nearest by the enemy's edge (edge_distance), for every auto attack,
+## Magic Missile and Scorching Ray included.
 
 signal spell_cast(spell_id: String)
 
@@ -73,7 +75,14 @@ func _physics_process(delta: float) -> void:
 	advance(delta)
 
 
-## Nearest living enemy to a point, or null when there is none.
+## Distance from a point to the edge of an enemy's circle, px (negative inside the circle).
+## Auto attacks aim by the edge, not the centre (T-009, prototype.md §4 «Правила попадания»):
+## otherwise a big ogre behind small rats never becomes the target.
+static func edge_distance(from: Vector2, enemy: Enemy) -> float:
+	return from.distance_to(enemy.global_position) - enemy.radius
+
+
+## Nearest living enemy to a point by edge distance, or null when there is none.
 static func nearest_enemy(tree: SceneTree, from: Vector2) -> Enemy:
 	var best: Enemy = null
 	var best_distance: float = INF
@@ -81,14 +90,14 @@ static func nearest_enemy(tree: SceneTree, from: Vector2) -> Enemy:
 		var enemy: Enemy = node as Enemy
 		if enemy == null or enemy.is_dead() or not enemy.is_inside_tree():
 			continue
-		var distance: float = from.distance_squared_to(enemy.global_position)
+		var distance: float = edge_distance(from, enemy)
 		if distance < best_distance:
 			best_distance = distance
 			best = enemy
 	return best
 
 
-## Up to `count` living enemies nearest to a point, nearest first.
+## Up to `count` living enemies nearest to a point by edge distance, nearest first.
 static func nearest_enemies(tree: SceneTree, from: Vector2, count: int) -> Array[Enemy]:
 	var found: Array[Enemy] = []
 	for node: Node in tree.get_nodes_in_group(Enemy.GROUP):
@@ -96,7 +105,7 @@ static func nearest_enemies(tree: SceneTree, from: Vector2, count: int) -> Array
 		if enemy != null and not enemy.is_dead() and enemy.is_inside_tree():
 			found.append(enemy)
 	found.sort_custom(func(a: Enemy, b: Enemy) -> bool:
-		return from.distance_squared_to(a.global_position) < from.distance_squared_to(b.global_position))
+		return edge_distance(from, a) < edge_distance(from, b))
 	return found.slice(0, count)
 
 
