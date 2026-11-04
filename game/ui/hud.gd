@@ -11,6 +11,8 @@ extends CanvasLayer
 ## bar (BossBar) and the victory panel: run time, hero level, «Play again» (R / Enter as on death).
 ## T-011: red screen edges for hurt_edges_seconds when the hero is hurt (HurtEdges, a vignette
 ## shader); the dice mode notice has its own label only (it no longer writes into the elite plaque).
+## T-013: subclass choice on level 3 (SubclassPanel) and the icon of the chosen subclass left of
+## «Lv. N» (SubclassBadge).
 
 signal play_again_pressed
 
@@ -52,6 +54,8 @@ var _victory_level: int = 1
 @onready var _xp_bar: ProgressBar = %XpBar
 @onready var _level_label: Label = %LevelLabel
 @onready var level_up_panel: LevelUpPanel = %LevelUpPanel
+@onready var subclass_panel: SubclassPanel = %SubclassPanel
+@onready var _subclass_badge: SubclassBadge = %SubclassBadge
 @onready var cast_bar: CastBar = %CastBar
 @onready var _dice_mode_label: Label = %DiceModeLabel
 @onready var _flash: ColorRect = %Flash
@@ -103,6 +107,16 @@ func set_experience(_total: int, level: int, progress: float) -> void:
 	_level = level
 	_xp_bar.value = progress
 	_level_label.text = level_text()
+
+
+## Icon of the chosen subclass next to the level (T-013); "" hides it.
+func set_subclass(id: String) -> void:
+	_subclass_badge.set_subclass(id)
+
+
+## Subclass shown by the badge, "" when hidden (for tests).
+func subclass_shown() -> String:
+	return _subclass_badge.subclass_id if _subclass_badge.visible else ""
 
 
 func xp_progress() -> float:

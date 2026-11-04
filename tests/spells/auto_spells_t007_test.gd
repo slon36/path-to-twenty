@@ -149,17 +149,19 @@ func test_shocking_grasp_every_1_2_s_and_waits_ready() -> void:
 	assert_int(casts.size()).is_equal(5)
 
 
-# (д) Ruin adds +2 lightning damage, and the cantrip rolls 2d8 from hero level 5.
+# (д) The cantrip rolls 2d8 from hero level 5. T-013 (D-034): the aura gets no Ruin bonus.
 func test_shocking_grasp_ruin_and_cantrip_growth() -> void:
 	var caster: SpellCaster = _caster(["shocking_grasp"])
 	caster.add_type_bonus("lightning", 2)
-	assert_str(caster.damage_for("shocking_grasp").to_text()).is_equal("1d8+2")
+	assert_str(caster.damage_for("shocking_grasp").to_text()).is_equal("1d8")
 	caster.hero_level = 5
-	assert_str(caster.damage_for("shocking_grasp").to_text()).is_equal("2d8+2")
+	assert_str(caster.damage_for("shocking_grasp").to_text()).is_equal("2d8")
 	_rat(Vector2(30.0, 0.0))
 	for i: int in 30:
 		for hit: Dictionary in caster.pulse("shocking_grasp"):
-			assert_int(hit["amount"]).is_greater_equal(4)  # 2d8+2: at least 4
+			# 2d8 without +2: 2–16; a natural 20 of the auto attack doubles the dice: 4–32.
+			var top: int = 32 if hit["is_crit"] else 16
+			assert_int(hit["amount"]).is_between(2, top)
 
 
 # T-012: lightning arcs, one per enemy hit, instead of the flash circle.

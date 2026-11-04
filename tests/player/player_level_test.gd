@@ -59,7 +59,11 @@ func test_special_rewards_on_levels_3_4_5() -> void:
 	assert_array(rewards_by_level.keys()).contains_exactly([2, 3, 4, 5, 6])
 	assert_array(rewards_by_level[2]).is_empty()
 	assert_array(rewards_by_level[6]).is_empty()
-	assert_str(rewards_by_level[3][0]["key"]).is_equal("UI_REWARD_RUIN")
+	# T-013: the subclass is chosen on level 3 (main scene), its reward line comes from the choice.
+	assert_array(rewards_by_level[3]).is_empty()
+	assert_bool(player.needs_subclass()).is_true()
+	assert_str(player.choose_subclass("ruin")["key"]).is_equal("UI_REWARD_RUIN")
+	assert_bool(player.needs_subclass()).is_false()
 	assert_str(rewards_by_level[4][0]["key"]).is_equal("UI_REWARD_ASI")
 	assert_array(rewards_by_level[4][0]["args"]).is_equal([2, 14])  # «Интеллект +2, Сл 14»
 	assert_str(rewards_by_level[5][0]["key"]).is_equal("UI_REWARD_CANTRIPS")

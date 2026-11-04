@@ -5,6 +5,7 @@ extends HBoxContainer
 ## Each column: slots «●●○», a thin recharge bar, a panel «1 · Thunderwave» + status line.
 ## A closed button is dim with «from Lv. 3» (Fireball: «from Lv. 5»; from level 5 it works, T-007).
 ## A failed cast blinks the button red. Texts — translation keys; digits are not words.
+## T-013: a slot given back by a Fate crit flashes the pips of its circle (and is full again).
 
 @export var column_width: float = 260.0
 @export var name_font_size: int = 28
@@ -43,8 +44,10 @@ func _notification(what: int) -> void:
 func bind(caster: ManualCaster) -> void:
 	if _caster != null and _caster.cast_failed.is_connected(_on_cast_failed):
 		_caster.cast_failed.disconnect(_on_cast_failed)
+		_caster.slot_refunded.disconnect(_on_slot_refunded)
 	_caster = caster
 	_caster.cast_failed.connect(_on_cast_failed)
+	_caster.slot_refunded.connect(_on_slot_refunded)
 	visible = true
 	refresh()
 
@@ -95,6 +98,18 @@ func blink(button: int) -> void:
 	panel.self_modulate = blink_color
 	var tween: Tween = panel.create_tween()
 	tween.tween_property(panel, "self_modulate", Color.WHITE, blink_seconds)
+
+
+## True while the slots over a button flash (T-013).
+func is_slot_flashing(button: int) -> bool:
+	return _slot_pips[button].is_flashing()
+
+
+func _on_slot_refunded(circle: int) -> void:
+	refresh()
+	for i: int in ManualCaster.BUTTON_SPELLS.size():
+		if ManualCaster.circle_of(i) == circle:
+			_slot_pips[i].flash()
 
 
 func is_blinking(button: int) -> bool:

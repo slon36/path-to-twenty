@@ -6,6 +6,8 @@ extends Node2D
 ## The running faces are a fixed cycle, not Dice: looks must not change the run's rolls (conventions.md §4).
 ## T-011: the die can live on another canvas layer (the gold layer over the grey world of a natural
 ## 20); then it follows `anchor` (the hero's ManualCaster) at anchor_offset every frame.
+## T-013: a Fate crit (16–19) is purple — edge, number and a purple flash behind the die that
+## fades with it; a little bigger than a plain face, smaller than the gold natural 20.
 
 ## Seconds between shown faces while rolling.
 @export var face_step: float = 0.03
@@ -22,11 +24,19 @@ extends Node2D
 @export var number_color: Color = Color.WHITE
 @export var gold_color: Color = Color(1.0, 0.8, 0.15)
 @export var fizzle_color: Color = Color(0.7, 0.7, 0.75)
+@export var fate_color: Color = Color(0.72, 0.38, 1.0)
+@export var fate_size: float = 56.0
+@export var fate_font_size: int = 54
+## The purple flash behind the die: radius as a share of fate_size, start opacity.
+@export var fate_flash_scale: float = 1.9
+@export var fate_flash_alpha: float = 0.55
 
 ## Face on the die now (cycling while rolling, the result after reveal).
 var shown_face: int = 20
 var is_nat20: bool = false
 var is_fizzle: bool = false
+## Fate crit below 20 (T-013): purple.
+var is_fate: bool = false
 
 ## Node the die follows when it is not its child (T-011); null — the die stays where its parent puts it.
 var anchor: Node2D = null
@@ -49,8 +59,12 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	var radius: float = nat20_size if is_nat20 and not _rolling else size
-	var edge: Color = gold_color if is_nat20 and not _rolling else edge_color
+	var fate: bool = is_fate and not _rolling and not is_nat20
+	var radius: float = nat20_size if is_nat20 and not _rolling else (fate_size if fate else size)
+	var edge: Color = gold_color if is_nat20 and not _rolling else (fate_color if fate else edge_color)
+	if fate:
+		var flash: float = clampf(_left / (hold_seconds + fade_seconds), 0.0, 1.0) if hold_seconds + fade_seconds > 0.0 else 1.0
+		draw_circle(Vector2.ZERO, radius * lerpf(fate_flash_scale, 1.1, flash), Color(fate_color, fate_flash_alpha * flash))
 	var points: PackedVector2Array = []
 	for i: int in 6:
 		points.append(Vector2.from_angle(TAU * i / 6.0 - PI / 2.0 + _spin()) * radius)
@@ -63,8 +77,8 @@ func _draw() -> void:
 		inner.append(Vector2.from_angle(TAU * i / 3.0 - PI / 2.0 + _spin()) * radius * 0.62)
 	inner.append(inner[0])
 	draw_polyline(inner, Color(edge, 0.45), 2.0, true)
-	var text_size: int = nat20_font_size if is_nat20 and not _rolling else font_size
-	var color: Color = gold_color if is_nat20 and not _rolling else number_color
+	var text_size: int = nat20_font_size if is_nat20 and not _rolling else (fate_font_size if fate else font_size)
+	var color: Color = gold_color if is_nat20 and not _rolling else (fate_color if fate else number_color)
 	_draw_centered(str(shown_face), Vector2.ZERO, text_size, color)
 	if is_fizzle and not _rolling:
 		_draw_centered(tr("UI_CAST_FIZZLE"), Vector2(0.0, radius + fizzle_font_size), fizzle_font_size, fizzle_color)
@@ -76,17 +90,19 @@ func start() -> void:
 	_age = 0.0
 	is_nat20 = false
 	is_fizzle = false
+	is_fate = false
 	modulate.a = 1.0
 	visible = true
 	queue_redraw()
 
 
-## Shows the real face. nat20 — big gold; fizzle — «fizzle» under it.
-func reveal(face: int, nat20: bool, fizzle: bool) -> void:
+## Shows the real face. nat20 — big gold; fizzle — «fizzle» under it; fate — purple (T-013).
+func reveal(face: int, nat20: bool, fizzle: bool, fate: bool = false) -> void:
 	_rolling = false
 	shown_face = face
 	is_nat20 = nat20
 	is_fizzle = fizzle
+	is_fate = fate and not nat20
 	_left = hold_seconds + fade_seconds
 	modulate.a = 1.0
 	visible = true
@@ -107,6 +123,8 @@ func advance(delta: float) -> void:
 		queue_redraw()
 		return
 	_left -= delta
+	if is_fate:
+		queue_redraw()  # the purple flash shrinks
 	modulate.a = clampf(_left / fade_seconds, 0.0, 1.0) if fade_seconds > 0.0 else 1.0
 	if _left <= 0.0:
 		visible = false

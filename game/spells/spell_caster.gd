@@ -15,6 +15,8 @@ extends Node2D
 ## Magic Missile and Scorching Ray included.
 ## T-012: Shocking Grasp (params shocked_s) makes the enemies it hit Shocked; it shows lightning
 ## arcs from the hero to each of them (LightningArc) instead of the flash circle.
+## T-013 (D-034): the type bonus (Ruin) is for direct hits only — an aura (Shocking Grasp) does not
+## get it; Burning ticks never had it (Enemy burns for burning_dps).
 
 signal spell_cast(spell_id: String)
 
@@ -63,7 +65,8 @@ var _cooldowns: Dictionary[String, float] = {}
 var _base_damage: Dictionary[String, DamageDice] = {}
 ## spell id → {upgrade kind: count}
 var _upgrades: Dictionary[String, Dictionary] = {}
-## damage_type → flat bonus to every hit of that type (subclass Ruin: fire +2, lightning +2)
+## damage_type → flat bonus to every direct hit of that type (subclass Ruin: fire +2, lightning +2;
+## not auras, not Burning ticks — D-034)
 var _type_bonus: Dictionary[String, int] = {}
 
 
@@ -308,6 +311,7 @@ func base_damage(id: String) -> DamageDice:
 
 
 ## Damage of a spell now: base dice + cantrip scaling + dice upgrades; flat + type bonus (Ruin).
+## The type bonus is for direct hits only (D-034): an aura (Shocking Grasp) does not get it.
 ## extra_dice_upgrades previews the card «+1 die» without buying it. Works for unknown spells too
 ## (the card of a new spell shows its numbers). Null when the spell has no damage.
 func damage_for(id: String, extra_dice_upgrades: int = 0) -> DamageDice:
@@ -318,7 +322,8 @@ func damage_for(id: String, extra_dice_upgrades: int = 0) -> DamageDice:
 	var extra_dice: int = upgrade_level(id, UPGRADE_DICE) + extra_dice_upgrades
 	if cantrip_scaled(id):
 		extra_dice += 1
-	return base.modified(extra_dice, _type_bonus.get(row["damage_type"], 0))
+	var bonus: int = 0 if is_aura(id) else _type_bonus.get(row["damage_type"], 0)
+	return base.modified(extra_dice, bonus)
 
 
 ## True when the spell is a cantrip whose cantrip_scale_lvl has been reached (prototype.md §2: 5).

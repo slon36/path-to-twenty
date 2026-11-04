@@ -4,6 +4,8 @@ extends Node
 ## A circle opens at its hero level and starts full. While a circle is not full, it recharges
 ## one slot at a time (short rest): every recharge_seconds one slot comes back.
 ## Arrays below are indexed by circle − 1. Time is driven by _physics_process or advance().
+## T-013: refund() gives a spent slot back (Fate crit); the subclass Fate sets the circle 1
+## recharge to 12 s (Player.choose_subclass, data/subclasses.csv slot1_recharge_s).
 
 signal changed
 
@@ -87,6 +89,18 @@ func spend(circle: int, cost: int = 1) -> bool:
 	_current[circle - 1] -= cost
 	changed.emit()
 	return true
+
+
+## Gives back `cost` slots of a circle at once, never above its maximum (T-013, Fate crit).
+## The recharge in progress goes on; a circle that became full resets it.
+func refund(circle: int, cost: int = 1) -> void:
+	_ensure_arrays()
+	if circle < 1 or circle > circles() or cost < 1:
+		return
+	_current[circle - 1] = mini(_current[circle - 1] + cost, maximum(circle))
+	if _current[circle - 1] >= maximum(circle):
+		_timers[circle - 1] = 0.0
+	changed.emit()
 
 
 ## Fills every open circle at once (T-009, DM Roll «Inspiration»); recharges in progress reset.
