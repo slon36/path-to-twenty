@@ -1,5 +1,5 @@
 # Credits — источники и лицензии
-_Версия: 1.0 · обновлено: 2026-11-03 · основание: D-022, D-024_
+_Версия: 1.1 · обновлено: 2026-11-04 · основание: D-022, D-024 · правки по T-012 (звуки Kenney вместо gdfxr)_
 
 > Каждый внешний ресурс записывается сюда в момент добавления. Отсюда собираются титры игры.
 > Разрешённые лицензии: MIT, CC0, CC BY (с указанием автора). Остальное — только отдельным решением.
@@ -17,14 +17,20 @@ _Версия: 1.0 · обновлено: 2026-11-03 · основание: D-02
 |---|---|---|---|---|---|---|
 | SRD 5.2.1 | правила, заклинания, монстры | dndbeyond.com/srd | 5.2.1 | CC BY 4.0 | data/, docs/ | да, текст выше |
 | Godot Engine | движок | godotengine.org | 4.7.2 | MIT | весь проект | да (лицензия Godot) |
-| gdfxr | генерация звуков в духе sfxr: импорт `.sfxr` → AudioStreamWAV, панель редактора | github.com/timothyqiu/gdfxr, тег 2.1 (коммит 8823532); проверено на Godot 4.7.2 (T-011) | 2.1 | MIT (© 2022 Haoyu Qiu) | addons/gdfxr, assets/audio/*.sfxr | да (лицензия MIT) |
-| Звуки игры (15 шт.) | свои, сгенерированы скриптом tools/make_sounds.gd через gdfxr; файлов из интернета нет | этот репозиторий (T-011) | — | свои | assets/audio/*.sfxr, game/systems/sound.gd | нет |
+| Kenney — Impact Sounds | 9 звуков: смерть врага, урон по герою, бросок кубика, Волна грома, натуральная 20, Огненный шар, огр, босс, смерть героя (файлы: impact_soft_medium_000, impact_punch_medium_000, impact_wood_light_002, impact_punch_heavy_002, impact_bell_heavy_001, impact_soft_heavy_000, impact_wood_heavy_000, impact_bell_heavy_000, impact_punch_heavy_000) | автор Kenney (kenney.nl/assets/impact-sounds); kenney.nl из облака закрыт (403), взято с зеркала github.com/Boyquotes/kenney-impact-sounds-for-godot, коммит 999dd16, файлы .ogg без изменений (T-012) | 1.0 | CC0 1.0 | assets/audio/*.ogg, game/systems/sound.gd | по желанию (CC0 не требует; Kenney просит упомянуть) |
+| Kenney — Interface Sounds | 5 звуков: подбор кристалла (glass_002), телепорт (maximize_006), уровень (confirmation_002), Бросок Мастера (bong_001), победа (confirmation_004) | автор Kenney (kenney.nl/assets/interface-sounds); взято с зеркала github.com/Calinou/kenney-interface-sounds (Hugo Locurcio), коммит 4596a49, файлы .wav без изменений; лицензия Kenney — assets/audio/LICENSE_kenney.txt (T-012) | 1.0 | CC0 1.0 | assets/audio/*.wav, game/systems/sound.gd | по желанию (CC0 не требует; Kenney просит упомянуть) |
 | gdUnit4 | автотесты (только разработка) | github.com/godot-gdunit-labs/gdUnit4, тег v6.2.3 (коммит f2e4f86) | 6.2.3 | MIT | addons/gdUnit4, tests/ | нет (в сборку игры не входит) |
 
 ## Кандидаты (ещё не добавлены, проверить на 4.7.2)
 | Ресурс | Зачем | Лицензия |
 |---|---|---|
 | Phantom Camera | камера, тряска | MIT |
-| Kenney.nl | спрайты, интерфейс, звуки | CC0 |
+| Kenney.nl | спрайты, интерфейс (звуки уже добавлены, T-012) | CC0 |
 | game-icons.net | иконки заклинаний | CC BY 3.0 |
 | Google Fonts (с кириллицей) | шрифты | OFL |
+
+## Убрано
+| Ресурс | Что было | Когда и почему |
+|---|---|---|
+| gdfxr 2.1 (MIT, © 2022 Haoyu Qiu, github.com/timothyqiu/gdfxr) | генерация звуков .sfxr, addons/gdfxr | T-012: звуки заменены на Kenney, дополнение удалено (его скрипт давал SCRIPT ERROR при импорте) |
+| Свои звуки (15 шт., tools/make_sounds.gd) | assets/audio/*.sfxr | T-012: заменены на Kenney |
