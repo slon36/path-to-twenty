@@ -40,6 +40,12 @@ extends Node2D
 ## Measuring flag --auto-cast (bot only): the bot casts Thunderwave when an enemy is in its circle
 ## and Fireball when it has a target, whenever a slot is ready — so Fate (manual casts) is measured.
 ## T-014: the bot counts damage by source (DamageStats) and prints «BOT damage …» before «BOT end».
+## T-015 (feel pass): big effects (shake, slow motion) go through FeelDirector — one at a time,
+## by importance level, F6 switches the shake off, at most 3 shakes a second unless stronger;
+## the natural 20 shake is the strongest, then Fireball; the hero shakes the camera only on a hit
+## of hurt_shake_min_damage or more. Damage numbers get a small looks-only shift, stay off the hero
+## and are capped at max_damage_numbers (the oldest fade early). A dead enemy sinks (EnemySink),
+## a crystal sparkles when picked up, a new level shows a ring of light around the hero.
 
 const LOCALES: PackedStringArray = ["en", "ru"]
 const DAMAGE_NUMBER_SCRIPT: GDScript = preload("res://game/spells/damage_number.gd")
@@ -47,6 +53,7 @@ const DAMAGE_NUMBER_SCRIPT: GDScript = preload("res://game/spells/damage_number.
 const DAMAGE_NUMBER_OFFSET: float = 20.0
 const XP_GEM_SCENE: PackedScene = preload("res://game/enemies/xp_gem.tscn")
 const DEATH_BURST_SCRIPT: GDScript = preload("res://game/enemies/death_burst.gd")
+const ENEMY_SINK_SCRIPT: GDScript = preload("res://game/enemies/enemy_sink.gd")
 ## Target time of each level from prototype.md §2, s (for the bot log only).
 const LEVEL_TARGET_SECONDS: Dictionary[int, float] = {
 	2: 20.0, 3: 45.0, 4: 75.0, 5: 110.0, 6: 150.0, 7: 195.0, 8: 240.0, 9: 285.0,
@@ -55,9 +62,30 @@ const LEVEL_TARGET_SECONDS: Dictionary[int, float] = {
 ## Slow motion of a natural 20 on a cast (D-033: ×0.2 for 0.4 s of real time).
 @export var natural_20_time_scale: float = 0.2
 @export var natural_20_slow_seconds: float = 0.4
-## Fireball explosion shake (prototype.md §8; stronger than ShakeCamera's natural 20 shake 18 px).
+## Shakes by importance (T-015, looks): the natural 20 — the strongest (D-033: «взрыв, тряска»),
+## Fireball — stronger than everything else, a hit on the hero — small and only from
+## hurt_shake_min_damage damage up (T-015 step 1г: 4 px when damage ≥ 3).
+@export var natural_20_shake_strength: float = 36.0
+@export var natural_20_shake_seconds: float = 0.45
 @export var fireball_shake_strength: float = 30.0
 @export var fireball_shake_seconds: float = 0.5
+@export var hurt_shake_strength: float = 4.0
+@export var hurt_shake_seconds: float = 0.15
+@export var hurt_shake_min_damage: int = 3
+## Damage numbers on screen at most (T-015 step 2: ~30); older ones fade out early.
+@export var max_damage_numbers: int = 30
+## Looks-only shift of a damage number, px: ± x, ± y (numbers in a crowd do not stack).
+@export var damage_number_jitter: Vector2 = Vector2(16.0, 8.0)
+## A damage number keeps this far from the hero's edge, px (it must not cover the hero).
+@export var damage_number_hero_gap: float = 14.0
+## Ring of light around the hero on a new level (T-015 step 1к), looks.
+@export var level_ring_color: Color = Color(1.0, 0.95, 0.65, 0.8)
+@export var level_ring_radius: float = 120.0
+@export var level_ring_seconds: float = 0.45
+## Sparkle of a picked crystal (T-015 step 1д), looks.
+@export var gem_sparkle_color: Color = Color(0.7, 1.0, 1.0, 0.7)
+@export var gem_sparkle_radius: float = 16.0
+@export var gem_sparkle_seconds: float = 0.18
 
 ## Seed of this run's Dice (from the system time).
 var run_seed: int = 0
@@ -97,6 +125,10 @@ var _started_at: float = 0.0
 var _slow_motion: bool = false
 ## Real-time timer of the slow motion in progress (a new natural 20 restarts it).
 var _slow_timer: SceneTreeTimer = null
+## Big effects by importance, F6 (T-015).
+var feel: FeelDirector = null
+## Damage numbers alive, oldest first (T-015: the cap).
+var _damage_numbers: Array[DamageNumber] = []
 
 @onready var _grid: Node2D = $Grid
 @onready var _player: Player = $Player
@@ -113,6 +145,10 @@ var _slow_timer: SceneTreeTimer = null
 
 
 func _ready() -> void:
+	feel = FeelDirector.new()
+	feel.name = "FeelDirector"
+	feel.camera = _camera
+	add_child(feel)
 	var args: PackedStringArray = OS.get_cmdline_user_args()
 	bot_mode = args.has("--bot")
 	immortal = args.has("--immortal")
@@ -178,6 +214,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"toggle_dice_mode"):
 		toggle_dice_mode()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(&"toggle_shake"):
+		toggle_shake()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"debug_learn_spell") and not get_tree().paused:
 		_player.spell_caster.learn_next_debug()
@@ -253,6 +292,13 @@ func toggle_dice_mode() -> ManualCaster.DiceMode:
 	return mode
 
 
+## F6: screen shake on / off, the notice shows for 2 s (T-015). Returns the new state.
+func toggle_shake() -> bool:
+	var enabled: bool = feel.toggle_shake()
+	_hud.show_shake_setting(enabled)
+	return enabled
+
+
 ## Plays a sound of the autoload Sound (T-011). Returns true when a voice started.
 func play_sound(id: StringName) -> bool:
 	return Sound.play(id)
@@ -263,6 +309,7 @@ func play_sound(id: StringName) -> bool:
 ## A natural 20 during the slow motion starts it again.
 func start_slow_motion() -> void:
 	_slow_motion = true
+	feel.begin_natural_20()
 	Engine.time_scale = natural_20_time_scale
 	_grey.visible = true
 	_slow_timer = get_tree().create_timer(natural_20_slow_seconds, true, false, true)
@@ -290,8 +337,9 @@ func end_slow_motion() -> void:
 	_slow_timer = null
 	Engine.time_scale = 1.0
 	_grey.visible = false
+	feel.end_natural_20()
 	_hud.flash()
-	_camera.shake()
+	feel.request_shake(FeelDirector.Level.MAJOR, natural_20_shake_strength, natural_20_shake_seconds)
 	play_sound(&"natural_20")
 
 
@@ -301,7 +349,7 @@ func _on_natural_20() -> void:
 
 ## T-012: on a natural 20 only the natural 20 sound plays (end_slow_motion), not the spell's.
 func _on_exploded(_center: Vector2, _radius: float, natural_20: bool) -> void:
-	_camera.shake(fireball_shake_strength, fireball_shake_seconds)
+	feel.request_shake(FeelDirector.Level.MAJOR, fireball_shake_strength, fireball_shake_seconds)
 	if not natural_20:
 		play_sound(&"fireball")
 
@@ -319,8 +367,11 @@ func _on_teleported(_from: Vector2, _to: Vector2) -> void:
 	play_sound(&"teleport")
 
 
-func _on_player_hurt(_amount: int) -> void:
+## The hero's health is already lower here (Player.take_damage emits hurt after the change).
+func _on_player_hurt(amount: int) -> void:
 	_hud.hurt_edges()
+	if amount >= hurt_shake_min_damage:
+		feel.request_shake(FeelDirector.Level.MINOR, hurt_shake_strength, hurt_shake_seconds)
 	if not _player.is_dead():
 		play_sound(&"hero_hurt")
 
@@ -348,12 +399,59 @@ func play_again() -> void:
 
 ## Shows a damage number over a point (T-004); synergy — orange (T-007).
 ## T-010: blocked — a hit the boss shield took, a grey «0».
+## T-015: a small looks-only shift (Dice.looks_float_range), kept off the hero; above
+## max_damage_numbers the oldest numbers fade out early.
 func show_damage_number(at: Vector2, amount: int, is_crit: bool, is_synergy: bool = false, is_blocked: bool = false) -> DamageNumber:
 	var number: DamageNumber = DAMAGE_NUMBER_SCRIPT.new() as DamageNumber
-	number.position = at + Vector2(0.0, -DAMAGE_NUMBER_OFFSET)
+	var shift: Vector2 = Vector2(Dice.looks_float_range(-damage_number_jitter.x, damage_number_jitter.x),
+		Dice.looks_float_range(-damage_number_jitter.y, damage_number_jitter.y))
+	number.position = damage_number_spot(at + Vector2(0.0, -DAMAGE_NUMBER_OFFSET) + shift)
 	number.setup(amount, is_crit, is_synergy, is_blocked)
 	_effects.add_child(number)
+	_track_damage_number(number)
 	return number
+
+
+## Where a damage number goes: the point, moved out of the hero's circle (+ gap) when inside it.
+func damage_number_spot(point: Vector2) -> Vector2:
+	var hero: Vector2 = _player.global_position
+	var clear: float = _player.radius + damage_number_hero_gap
+	var away: Vector2 = point - hero
+	if away.length() >= clear:
+		return point
+	if away.is_zero_approx():
+		away = Vector2.UP
+	return hero + away.normalized() * clear
+
+
+## Damage numbers still counting towards the cap (not fading early).
+## Also drops the numbers already gone from the list (freed ones too: no typed access to them).
+func damage_numbers_shown() -> int:
+	var alive: Array[DamageNumber] = []
+	var shown: int = 0
+	for i: int in _damage_numbers.size():
+		var item: Variant = _damage_numbers[i]
+		if not is_instance_valid(item):
+			continue
+		var number: DamageNumber = item as DamageNumber
+		if number.is_queued_for_deletion():
+			continue
+		alive.append(number)
+		if not number.is_hurried():
+			shown += 1
+	_damage_numbers = alive
+	return shown
+
+
+func _track_damage_number(number: DamageNumber) -> void:
+	_damage_numbers.append(number)
+	var shown: int = damage_numbers_shown()
+	for old: DamageNumber in _damage_numbers:
+		if shown <= max_damage_numbers:
+			break
+		if not old.is_hurried():
+			old.hurry()
+			shown -= 1
 
 
 ## Drops an experience crystal with the enemy's xp at a point (T-005). Returns it (for tests).
@@ -369,7 +467,7 @@ func drop_xp_gem(at: Vector2, amount: int) -> XpGem:
 		_player.add_xp.call_deferred(amount)
 		return null
 	var gem: XpGem = XP_GEM_SCENE.instantiate() as XpGem
-	gem.collected.connect(_on_gem_collected)
+	gem.collected.connect(_on_gem_collected.bind(gem))
 	gem.amount = amount
 	gem.target = _player
 	gem.position = at
@@ -377,8 +475,34 @@ func drop_xp_gem(at: Vector2, amount: int) -> XpGem:
 	return gem
 
 
-func _on_gem_collected(_amount: int) -> void:
+func _on_gem_collected(_amount: int, gem: XpGem) -> void:
 	play_sound(&"gem_pickup")
+	spawn_ring(gem.global_position, gem.radius, gem_sparkle_radius, gem_sparkle_color, gem_sparkle_seconds)
+
+
+## A short ring effect on the Effects layer (T-015: crystal sparkle, level ring). always — it also
+## plays while the game is paused (the level ring under the cards). Returns it (for tests).
+func spawn_ring(at: Vector2, from: float, to: float, color: Color, seconds: float, always: bool = false) -> FadeRing:
+	var ring: FadeRing = FadeRing.new()
+	ring.radius_from = from
+	ring.radius_to = to
+	ring.color = color
+	ring.width = 4.0
+	ring.duration = seconds
+	if always:
+		ring.process_mode = Node.PROCESS_MODE_ALWAYS
+	ring.position = at
+	_effects.add_child.call_deferred(ring)
+	return ring
+
+
+## The dead enemy sinks: its circle shrinks to 0.6 and fades (T-015 step 1в). Returns it (tests).
+func spawn_enemy_sink(enemy: Enemy) -> EnemySink:
+	var sink: EnemySink = ENEMY_SINK_SCRIPT.new() as EnemySink
+	sink.position = enemy.global_position
+	sink.setup(enemy.radius, enemy.body_color, enemy.shape == Enemy.Shape.OVAL, enemy.facing_angle())
+	_effects.add_child.call_deferred(sink)
+	return sink
 
 
 ## Burst of particles in the enemy colour where it died (T-011). Returns it (for tests).
@@ -463,6 +587,7 @@ func _on_player_leveled_up(level: int, rewards: Array[Dictionary]) -> void:
 	if is_run_over():
 		return
 	play_sound(&"level_up")
+	spawn_ring(_player.global_position, _player.radius, level_ring_radius, level_ring_color, level_ring_seconds, true)
 	_pending_levels.append({"level": level, "rewards": rewards})
 	if not is_choosing_level():
 		_show_next_level()
@@ -509,6 +634,7 @@ func _on_enemy_spawned(enemy: Enemy) -> void:
 func _on_enemy_died(enemy: Enemy) -> void:
 	drop_xp_gem(enemy.global_position, enemy.xp)
 	spawn_death_burst(enemy.global_position, enemy.burst_color(), enemy.radius)
+	spawn_enemy_sink(enemy)
 	play_sound(&"enemy_death")
 	if enemy == _boss:
 		win()

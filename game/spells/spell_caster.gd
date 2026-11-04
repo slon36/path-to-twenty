@@ -246,7 +246,7 @@ func pulse(id: String) -> Array[Dictionary]:
 		return result
 	var arcs: LightningArc = LightningArc.new()
 	arcs.ends = ends
-	arcs.color = DAMAGE_COLORS.get(row["damage_type"], Color.WHITE)
+	arcs.color = Color(DAMAGE_COLORS.get(row["damage_type"], Color.WHITE), arcs.color.a)  # T-015: keep the arc opacity
 	arcs.duration = AURA_FLASH_SECONDS
 	add_child(arcs)
 	spell_cast.emit(id)

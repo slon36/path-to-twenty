@@ -170,7 +170,8 @@ func test_damage_stats_sum_all_sources() -> void:
 
 
 # (е) bot_summary.py averages the damage lines over the seeds.
-func test_bot_summary_reads_damage_lines() -> void:
+# T-015: without a working python3 (a Mac without the developer tools) the test is skipped, not failed.
+func test_bot_summary_reads_damage_lines(do_skip := not has_python3(), skip_reason := "python3 is not available") -> void:
 	var reports: String = ProjectSettings.globalize_path("res://reports")
 	DirAccess.make_dir_recursive_absolute(reports)
 	var logs: Array[String] = [
@@ -194,3 +195,10 @@ func test_bot_summary_reads_damage_lines() -> void:
 	assert_str(text).contains("dps             |       2.5")
 	assert_str(text).contains("vs ogre         |      60.0")
 	assert_str(text).not_contains("seed 1: damage")
+
+
+## True when `python3 --version` runs and exits with 0 (on macOS without the developer tools
+## /usr/bin/python3 is a stub that only offers to install them and exits with an error).
+static func has_python3() -> bool:
+	var output: Array = []
+	return OS.execute("python3", ["--version"], output, true) == 0

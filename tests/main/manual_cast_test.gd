@@ -101,16 +101,17 @@ func test_fireball_button_works_on_level_5() -> void:
 	assert_bool(bar.is_dimmed(2)).is_false()
 
 
-# Fireball explosion shakes the camera harder than the natural 20 shake.
+# Fireball explosion shakes the camera (T-015: the strongest shake after the natural 20 one).
 func test_fireball_explosion_shakes_camera_harder() -> void:
+	FeelDirector.shake_enabled = true
 	var main: Node2D = _main()
 	var player: Player = main.get_node("Player") as Player
 	var camera: ShakeCamera = main.get_node("Player/Camera") as ShakeCamera
 	player.manual_caster.exploded.emit(Vector2.ZERO, 150.0, false)
 	assert_bool(camera.is_shaking()).is_true()
-	assert_float(camera.current_power()).is_greater(camera.shake_strength)
-	camera.shake()  # a natural 20 shake right after does not weaken it
-	assert_float(camera.current_power()).is_greater(camera.shake_strength)
+	assert_float(camera.current_power()).is_equal_approx(main.fireball_shake_strength, 0.01)
+	assert_float(main.fireball_shake_strength).is_greater(main.hurt_shake_strength)
+	assert_float(main.fireball_shake_strength).is_less(main.natural_20_shake_strength)
 
 
 # Synergy damage shows a separate orange number; a usual hit stays white.

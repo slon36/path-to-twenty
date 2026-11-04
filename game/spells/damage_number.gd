@@ -6,6 +6,7 @@ extends Node2D
 ## T-007: synergy damage (Thunderwave on a Burning enemy) — orange, a bit bigger, shifted aside
 ## so it reads as a separate number.
 ## T-010: a hit taken by the boss shield — a grey «0» (blocked).
+## T-015: hurry() — the number fades out within hurry_seconds (the main scene keeps ~30 on screen).
 
 ## Seconds until the number is gone (T-004: ~0.6 s).
 @export var duration: float = 0.6
@@ -22,6 +23,8 @@ extends Node2D
 ## Shift of a synergy number from the enemy centre, px.
 @export var synergy_offset: Vector2 = Vector2(22.0, -18.0)
 @export var outline_color: Color = Color(0.0, 0.0, 0.0, 0.85)
+## A hurried number is gone this soon, s (T-015: «старые гаснут раньше»).
+@export var hurry_seconds: float = 0.1
 
 var amount: int = 0
 var is_crit: bool = false
@@ -31,6 +34,7 @@ var is_blocked: bool = false
 var _age: float = 0.0
 var _start: Vector2 = Vector2.ZERO
 var _font: Font = null
+var _hurried: bool = false
 
 
 func _ready() -> void:
@@ -74,6 +78,18 @@ func current_color() -> Color:
 	if is_synergy:
 		return synergy_color
 	return crit_color if is_crit else normal_color
+
+
+## Fades the number out within hurry_seconds (too many numbers on screen).
+func hurry() -> void:
+	if _hurried:
+		return
+	_hurried = true
+	duration = minf(duration, _age + hurry_seconds)
+
+
+func is_hurried() -> bool:
+	return _hurried
 
 
 ## Moves the number up and fades it; frees it at the end.

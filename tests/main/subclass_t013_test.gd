@@ -288,7 +288,8 @@ func test_fate_crit_purple_without_slow_motion() -> void:
 		assert_bool(caster.die().is_fate).is_true()
 		assert_bool(caster.die().is_nat20).is_false()
 		var purple: Array[Node] = effects.get_children().filter(func(n: Node) -> bool:
-			return n is FadeRing and (n as FadeRing).color == caster.fate_color)
+			# T-015: the hero's effects are drawn at player_effect_alpha.
+			return n is FadeRing and (n as FadeRing).color == Color(caster.fate_color, caster.fate_color.a * caster.player_effect_alpha))
 		assert_int(purple.size()).is_greater_equal(1)
 	assert_array(fate_faces).is_equal([16, 17, 18, 19])
 	_cast_with_face(caster, 20)
