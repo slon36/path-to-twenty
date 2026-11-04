@@ -93,7 +93,7 @@ print(f"staff of power v3: break with 20 charges {brk_full:.0f} eff ({brk_full/B
       f"damage taken -{red:.0%} while held -> value is defense, measured by bot (HP lost, time alive)")
 print(f"wand vs Fireball rhythm: {charges:.1f} bolts vs {WINDOW/25:.1f} Fireballs in {WINDOW}s")
 
-# v3 chest: identification d20 + 3 vs DC 10 (our translation; SRD has the DC scale, not the rule)
-# success (7-19, 65%): choose 1 of 2 at full charges; fail (1-6, 30%): choose, but half charges;
-# natural 20 (5%): both items + golden world. Availability of the wanted item = 100%.
-print("chest: success 65%, fail 30% (half charges), nat 20 5% (both); wanted item 100%")
+# v3 chest: identification d20 + INT (+4 at levels 5-9, prototype.md §3) vs DC 10 (our translation;
+# SRD has the DC scale, not the rule). Success 6-19 (70%): choose 1 of 2 at full charges;
+# fail 1-5 (25%): choose, but half charges; natural 20 (5%): both + golden world. Wanted item 100%.
+print("chest: success 70%, fail 25% (half charges), nat 20 5% (both); wanted item 100%")
