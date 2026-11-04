@@ -48,9 +48,9 @@ func test_magic_missile_card_en() -> void:
 func test_upgrade_cards_show_before_and_after() -> void:
 	TranslationServer.set_locale("ru")
 	var caster: SpellCaster = _caster()
-	var dice: Dictionary = CardText.describe({"type": LevelUpChoices.TYPE_UPGRADE, "spell_id": "fire_bolt", "upgrade": SpellCaster.UPGRADE_DICE}, caster)
+	var dice: Dictionary = CardText.describe({"type": LevelUpChoices.TYPE_UPGRADE, "spell_id": "fire_bolt", "upgrade": SpellCaster.UPGRADE_DIE_SIZE}, caster)
 	assert_str(dice["tag"]).is_equal("Улучшение 1/5")
-	assert_array(Array(dice["lines"])).is_equal(["+1 кубик урона", "Урон 1–10 → 2–20 (в среднем 5,5 → 11)"])
+	assert_array(Array(dice["lines"])).is_equal(["Кубик урона крупнее", "Урон 1–10 → 1–12 (в среднем 5,5 → 6,5)"])
 	var cooldown: Dictionary = CardText.describe({"type": LevelUpChoices.TYPE_UPGRADE, "spell_id": "fire_bolt", "upgrade": SpellCaster.UPGRADE_COOLDOWN}, caster)
 	assert_array(Array(cooldown["lines"])).is_equal(["Перезарядка −15%", "Перезарядка 1,0 с → 0,85 с"])
 	TranslationServer.set_locale("en")
@@ -76,7 +76,7 @@ func test_card_keys_exist_in_en_and_ru() -> void:
 			keys[line[0]] = line
 	var expected: Array[String] = [
 		"UI_LEVEL", "UI_LEVEL_UP_TITLE", "UI_LEVEL_UP_HINT", "UI_CARD_NEW_SPELL", "UI_CARD_UPGRADE",
-		"UI_UPGRADE_DICE", "UI_UPGRADE_COOLDOWN", "UI_UPGRADE_RADIUS", "UI_CARD_DAMAGE",
+		"UI_UPGRADE_DICE", "UI_UPGRADE_DIE_SIZE", "UI_UPGRADE_COOLDOWN", "UI_UPGRADE_RADIUS", "UI_CARD_DAMAGE",
 		"UI_CARD_DAMAGE_CHANGE", "UI_CARD_COOLDOWN", "UI_CARD_COOLDOWN_CHANGE", "UI_CARD_RADIUS",
 		"UI_CARD_RADIUS_CHANGE", "UI_DECIMAL_SEPARATOR", "UI_REWARD_RECEIVED", "UI_REWARD_RUIN",
 		"UI_REWARD_ASI", "UI_REWARD_CANTRIPS", "UI_REWARD_FIREBALL",

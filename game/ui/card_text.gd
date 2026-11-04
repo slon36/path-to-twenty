@@ -2,7 +2,7 @@ class_name CardText
 extends RefCounted
 ## Texts of the level-up cards in the simple view of numbers (D-030, T-005):
 ## «Damage 1–10 (avg 5.5)», «Cooldown 1.0 s», upgrades as before → after
-## («Damage 1–10 → 2–20»). Every word comes from data/translations.csv; digits and
+## («Damage 1–10 → 1–12», T-014: «bigger die» of auto attacks). Every word comes from data/translations.csv; digits and
 ## the signs – × → are not words and stay in code.
 
 
@@ -78,6 +78,9 @@ static func describe(card: Dictionary, caster: SpellCaster) -> Dictionary:
 		SpellCaster.UPGRADE_DICE:
 			lines.append(_t("UI_UPGRADE_DICE"))
 			lines.append(damage_change_line(caster.damage_for(id), caster.damage_for(id, 1)))
+		SpellCaster.UPGRADE_DIE_SIZE:
+			lines.append(_t("UI_UPGRADE_DIE_SIZE"))
+			lines.append(damage_change_line(caster.damage_for(id), caster.damage_for(id, 0, 1)))
 		SpellCaster.UPGRADE_COOLDOWN:
 			lines.append(_t("UI_UPGRADE_COOLDOWN") % roundi((1.0 - caster.cooldown_upgrade_factor) * 100.0))
 			lines.append(cooldown_change_line(caster.cooldown_for(id), caster.cooldown_for(id, 1)))

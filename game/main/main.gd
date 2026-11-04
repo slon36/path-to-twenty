@@ -39,6 +39,7 @@ extends Node2D
 ## The HUD shows the subclass icon. Bot: `--subclass=ruin|fate` (default ruin) picks it.
 ## Measuring flag --auto-cast (bot only): the bot casts Thunderwave when an enemy is in its circle
 ## and Fireball when it has a target, whenever a slot is ready — so Fate (manual casts) is measured.
+## T-014: the bot counts damage by source (DamageStats) and prints «BOT damage …» before «BOT end».
 
 const LOCALES: PackedStringArray = ["en", "ru"]
 const DAMAGE_NUMBER_SCRIPT: GDScript = preload("res://game/spells/damage_number.gd")
@@ -88,6 +89,10 @@ var _pending_levels: Array[Dictionary] = []
 var _cards: Array[Dictionary] = []
 ## Experience dropped by dead enemies this run (bot log: dropped vs collected).
 var _xp_dropped: int = 0
+## Damage of this run by source (T-014): bot mode only, printed at the end («BOT damage …»).
+var damage_stats: DamageStats = DamageStats.new()
+## Run time when this run started (after --start-at), s: the dps of damage_stats counts from here.
+var _started_at: float = 0.0
 ## Slow motion of a natural 20 is running (T-011).
 var _slow_motion: bool = false
 ## Real-time timer of the slow motion in progress (a new natural 20 restarts it).
@@ -150,6 +155,7 @@ func _ready() -> void:
 	var start_at: float = start_at_from_args(args)
 	if start_at > 0.0:
 		_spawner.skip_to(start_at)
+	_started_at = _spawner.run_time
 	if bot_mode:
 		print("BOT start seed=%d immortal=%s collect_all=%s subclass=%s auto_cast=%s" % [
 			run_seed, str(immortal), str(collect_all), bot_subclass, str(auto_cast),
@@ -479,6 +485,8 @@ func _on_dm_rolled(face: int, event_id: String) -> void:
 func _on_enemy_spawned(enemy: Enemy) -> void:
 	enemy.damaged.connect(_on_enemy_damaged)
 	enemy.died.connect(_on_enemy_died)
+	if bot_mode:
+		damage_stats.watch(enemy)
 	if enemy.role == "elite":
 		play_sound(&"ogre_spawn")
 		_hud.show_elite_incoming()
@@ -570,6 +578,8 @@ func _exit_tree() -> void:
 			", ".join(totem_health), _boss.global_position.distance_to(_player.global_position),
 		])
 	if bot_mode:
+		for line: String in damage_stats.log_lines(_spawner.run_time - _started_at):
+			print(line)
 		print("BOT end at %.1f s level %d xp collected %d dropped %d alive %s" % [
 			_spawner.run_time, _player.level, _player.experience.total, _xp_dropped,
 			str(not _player.is_dead()),

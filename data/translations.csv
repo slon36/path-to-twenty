@@ -35,6 +35,7 @@ UI_LEVEL_UP_HINT,Click a card or press 1 / 2 / 3,Нажмите на карто�
 UI_CARD_NEW_SPELL,New spell,Новое заклинание
 UI_CARD_UPGRADE,Upgrade %d/%d,Улучшение %d/%d
 UI_UPGRADE_DICE,+1 damage die,+1 кубик урона
+UI_UPGRADE_DIE_SIZE,Bigger damage die,Кубик урона крупнее
 UI_UPGRADE_COOLDOWN,Cooldown −%d%%,Перезарядка −%d%%
 UI_UPGRADE_RADIUS,Radius +%d%%,Радиус +%d%%
 UI_CARD_DAMAGE,Damage %s (avg %s),Урон %s (в среднем %s)

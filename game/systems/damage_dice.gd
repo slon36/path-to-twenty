@@ -75,6 +75,13 @@ func modified(extra_dice: int, extra_flat: int) -> DamageDice:
 	return result
 
 
+## A copy whose dice have `new_sides` sides (T-014, D-034: the card «bigger die» d10 → d12).
+func with_sides(new_sides: int) -> DamageDice:
+	var result: DamageDice = modified(0, 0)
+	result.sides = new_sides
+	return result
+
+
 ## "1d10", "3x1d4+1" — the same text format as the damage_dice column.
 func to_text() -> String:
 	var text: String = "%dd%d" % [dice, sides]

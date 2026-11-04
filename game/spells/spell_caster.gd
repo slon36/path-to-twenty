@@ -15,6 +15,10 @@ extends Node2D
 ## Magic Missile and Scorching Ray included.
 ## T-012: Shocking Grasp (params shocked_s) makes the enemies it hit Shocked; it shows lightning
 ## arcs from the hero to each of them (LightningArc) instead of the flash circle.
+## T-014 (D-034, честные карточки): auto attacks take «bigger die» (UPGRADE_DIE_SIZE: the damage
+## die grows a step d4 → d6 → d8 → d10 → d12; d12 is the cap, then the card is not offered)
+## instead of «+1 die»; «+1 die» (UPGRADE_DICE) is for manual spells only (Thunderwave, Fireball).
+## The cantrip scaling on level 5 (+1 die) is not touched.
 ## T-013 (D-034): the type bonus (Ruin) is for direct hits only — an aura (Shocking Grasp) does not
 ## get it; Burning ticks never had it (Enemy burns for burning_dps).
 
@@ -33,10 +37,14 @@ const DAMAGE_COLORS: Dictionary[String, Color] = {
 ## Side gap between projectiles of one cast at launch, px (looks only: Magic Missile darts fan out).
 const VOLLEY_GAP: float = 16.0
 ## Upgrade kinds of the level-up choice (prototype.md §4 «Выбор уровня»).
+## UPGRADE_DICE «+1 die» — manual spells only; UPGRADE_DIE_SIZE «bigger die» — auto attacks only (D-034).
 const UPGRADE_DICE: String = "dice"
+const UPGRADE_DIE_SIZE: String = "die_size"
 const UPGRADE_COOLDOWN: String = "cooldown"
 const UPGRADE_RADIUS: String = "radius"
-const UPGRADE_KINDS: PackedStringArray = [UPGRADE_DICE, UPGRADE_COOLDOWN, UPGRADE_RADIUS]
+const UPGRADE_KINDS: PackedStringArray = [UPGRADE_DICE, UPGRADE_DIE_SIZE, UPGRADE_COOLDOWN, UPGRADE_RADIUS]
+## Steps of the «bigger die» card (D-034, prototype.md §4): the last one is the cap.
+const DIE_STEPS: PackedInt32Array = [4, 6, 8, 10, 12]
 ## Upgrades per spell at most, all kinds together (T-005; templates.md: «до 5 ступеней»).
 const MAX_UPGRADES: int = 5
 ## Lightning arcs of Shocking Grasp, seconds (T-012: «короткие молнии-дуги»).
@@ -233,7 +241,7 @@ func pulse(id: String) -> Array[Dictionary]:
 		result.append({"enemy": enemy, "amount": hit["amount"], "is_crit": hit["is_crit"]})
 		ends.append(enemy.global_position)
 		enemy.apply_shocked(shocked_seconds)
-		enemy.take_damage(hit["amount"], hit["is_crit"])
+		enemy.take_damage(hit["amount"], hit["is_crit"], Enemy.HitStyle.NORMAL, id)
 	if result.is_empty():
 		return result
 	var arcs: LightningArc = LightningArc.new()
@@ -267,6 +275,7 @@ func cast(id: String, target: Enemy) -> Array[Projectile]:
 		var own_aim: Vector2 = global_position.direction_to(own_target.global_position)
 		projectile.speed = float(params["projectile_speed"])
 		projectile.damage = damage
+		projectile.source = id
 		projectile.homing = homing or spread  # a spread ray follows its own target
 		projectile.target = own_target
 		# prototype.md §4: Magic Missile never misses and never crits.
@@ -310,11 +319,12 @@ func base_damage(id: String) -> DamageDice:
 	return _base_damage[id]
 
 
-## Damage of a spell now: base dice + cantrip scaling + dice upgrades; flat + type bonus (Ruin).
-## The type bonus is for direct hits only (D-034): an aura (Shocking Grasp) does not get it.
-## extra_dice_upgrades previews the card «+1 die» without buying it. Works for unknown spells too
-## (the card of a new spell shows its numbers). Null when the spell has no damage.
-func damage_for(id: String, extra_dice_upgrades: int = 0) -> DamageDice:
+## Damage of a spell now: base dice + cantrip scaling + dice upgrades, die size after its steps;
+## flat + type bonus (Ruin). The type bonus is for direct hits only (D-034): an aura (Shocking
+## Grasp) does not get it. extra_dice_upgrades / extra_size_upgrades preview the cards «+1 die» /
+## «bigger die» without buying them. Works for unknown spells too (the card of a new spell shows
+## its numbers). Null when the spell has no damage.
+func damage_for(id: String, extra_dice_upgrades: int = 0, extra_size_upgrades: int = 0) -> DamageDice:
 	var base: DamageDice = base_damage(id)
 	if base == null:
 		return null
@@ -323,7 +333,24 @@ func damage_for(id: String, extra_dice_upgrades: int = 0) -> DamageDice:
 	if cantrip_scaled(id):
 		extra_dice += 1
 	var bonus: int = 0 if is_aura(id) else _type_bonus.get(row["damage_type"], 0)
-	return base.modified(extra_dice, bonus)
+	var steps: int = upgrade_level(id, UPGRADE_DIE_SIZE) + extra_size_upgrades
+	return base.modified(extra_dice, bonus).with_sides(step_die(base.sides, steps))
+
+
+## Die after `steps` steps of DIE_STEPS, never above the cap: step_die(4, 1) → 6, step_die(10, 5) → 12.
+## A die outside DIE_STEPS does not change.
+static func step_die(sides: int, steps: int) -> int:
+	var index: int = DIE_STEPS.find(sides)
+	if index < 0:
+		return sides
+	return DIE_STEPS[mini(index + maxi(steps, 0), DIE_STEPS.size() - 1)]
+
+
+## True when the damage die of a spell is already the largest step (d12): no more «bigger die».
+func die_at_cap(id: String) -> bool:
+	var damage: DamageDice = damage_for(id)
+	return damage == null or damage.sides >= DIE_STEPS[DIE_STEPS.size() - 1] \
+		or not DIE_STEPS.has(damage.sides)
 
 
 ## True when the spell is a cantrip whose cantrip_scale_lvl has been reached (prototype.md §2: 5).
@@ -361,7 +388,8 @@ func upgrade_count(id: String) -> int:
 
 
 ## True when a known spell can take this upgrade: under MAX_UPGRADES, and radius only
-## for spells with a radius (radius_px > 0). Manual spells (T-006) — only UPGRADE_DICE.
+## for spells with a radius (radius_px > 0). Manual spells (T-006) — only UPGRADE_DICE;
+## auto attacks — not UPGRADE_DICE, and UPGRADE_DIE_SIZE only below d12 (T-014, D-034).
 func can_upgrade(id: String, kind: String) -> bool:
 	if not UPGRADE_KINDS.has(kind) or upgrade_count(id) >= MAX_UPGRADES:
 		return false
@@ -369,8 +397,13 @@ func can_upgrade(id: String, kind: String) -> bool:
 		return kind == UPGRADE_DICE  # T-006 step 9: manual spells take only «+1 damage die»
 	if not _known.has(id):
 		return false
-	if kind == UPGRADE_RADIUS:
-		return float(Data.spells[id]["radius_px"]) > 0.0
+	match kind:
+		UPGRADE_DICE:
+			return false
+		UPGRADE_DIE_SIZE:
+			return not die_at_cap(id)
+		UPGRADE_RADIUS:
+			return float(Data.spells[id]["radius_px"]) > 0.0
 	return true
 
 

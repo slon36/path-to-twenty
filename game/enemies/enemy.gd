@@ -16,10 +16,14 @@ extends CharacterBody2D
 ## T-012: Shocked (Shocking Grasp) for a short time: no contact damage and the enemy stands still;
 ## moves_while_shocked (the boss) — only no contact damage, it keeps walking.
 ## T-013: while Shocked the enemy has a light blue outline (outside the Burning one when both).
+## T-014: every hit names its source (spell id, "burning", "synergy"; DamageStats.SOURCES) and
+## damage_dealt reports the health it really took (for the bot damage stats).
 
 signal died(enemy: Enemy)
 ## style tells the damage number how to look (HitStyle.SYNERGY — orange, T-007).
 signal damaged(enemy: Enemy, amount: int, is_crit: bool, style: HitStyle)
+## Health this hit really took (overkill not counted; a blocked hit — 0) and its source (T-014).
+signal damage_dealt(enemy: Enemy, amount: int, source: String)
 
 ## NORMAL — a usual hit; SYNERGY — extra damage of a spell synergy (D-031), shown separately;
 ## BLOCKED — the hit was taken by a shield (boss with standing totems, T-010): amount 0.
@@ -27,6 +31,8 @@ enum HitStyle { NORMAL, SYNERGY, BLOCKED }
 ## Silhouette of a role: CIRCLE; OVAL — stretched along the moving direction (wolf).
 enum Shape { CIRCLE, OVAL }
 
+## Damage source of Burning ticks (T-014, DamageStats).
+const BURNING_SOURCE: String = "burning"
 ## Group of all living enemies: spells look for targets here.
 const GROUP: StringName = &"enemies"
 
@@ -296,12 +302,15 @@ func roll_contact_damage() -> int:
 
 ## Lowers health and emits damaged (for damage numbers); at 0 leaves the group "enemies",
 ## emits died and removes the enemy. is_crit — natural 20 of an auto attack (D-028).
-func take_damage(amount: int, is_crit: bool = false, style: HitStyle = HitStyle.NORMAL) -> void:
+## source — who dealt it (T-014: spell id, "burning", "synergy"; empty — DamageStats «other»).
+func take_damage(amount: int, is_crit: bool = false, style: HitStyle = HitStyle.NORMAL, source: String = "") -> void:
 	if is_dead() or amount <= 0:
 		return
+	var dealt: float = minf(float(amount), health)
 	health = maxf(health - amount, 0.0)
 	start_hit_flash()
 	damaged.emit(self, amount, is_crit, style)
+	damage_dealt.emit(self, roundi(dealt), source)
 	if health == 0.0:
 		active = false
 		remove_from_group(GROUP)
@@ -405,4 +414,4 @@ func _tick_burning(delta: float) -> void:
 		_burn_damage = 0
 		queue_redraw()
 	if amount > 0:
-		take_damage(amount)
+		take_damage(amount, false, HitStyle.NORMAL, BURNING_SOURCE)

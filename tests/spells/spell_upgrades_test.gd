@@ -34,26 +34,26 @@ func _rat(at: Vector2, health: float = 100000.0) -> Enemy:
 	return rat
 
 
-# (д) +1 die: Fire Bolt 1d10 → 2d10, range 1–10 → 2–20, and the projectile rolls it.
-func test_dice_upgrade_changes_damage() -> void:
+# (д) T-014 bigger die: Fire Bolt 1d10 → 1d12, range 1–10 → 1–12, and the projectile rolls it.
+func test_die_size_upgrade_changes_damage() -> void:
 	var caster: SpellCaster = _caster()
 	var before: DamageDice = caster.damage_for("fire_bolt")
 	assert_str(before.to_text()).is_equal("1d10")
-	assert_str(caster.damage_for("fire_bolt", 1).to_text()).is_equal("2d10")  # preview
-	assert_bool(caster.upgrade("fire_bolt", SpellCaster.UPGRADE_DICE)).is_true()
+	assert_str(caster.damage_for("fire_bolt", 0, 1).to_text()).is_equal("1d12")  # preview
+	assert_bool(caster.upgrade("fire_bolt", SpellCaster.UPGRADE_DIE_SIZE)).is_true()
 	var after: DamageDice = caster.damage_for("fire_bolt")
-	assert_str(after.to_text()).is_equal("2d10")
-	assert_int(after.minimum()).is_equal(2)
-	assert_int(after.maximum()).is_equal(20)
-	assert_float(after.average()).is_equal(11.0)
+	assert_str(after.to_text()).is_equal("1d12")
+	assert_int(after.minimum()).is_equal(1)
+	assert_int(after.maximum()).is_equal(12)
+	assert_float(after.average()).is_equal(6.5)
 	var shots: Array[Projectile] = caster.cast("fire_bolt", _rat(Vector2(100.0, 0.0)))
-	assert_str(shots[0].damage.to_text()).is_equal("2d10")
+	assert_str(shots[0].damage.to_text()).is_equal("1d12")
 
 
-func test_dice_upgrade_of_magic_missile_keeps_three_darts() -> void:
+func test_die_size_upgrade_of_magic_missile_keeps_three_darts() -> void:
 	var caster: SpellCaster = _caster(["magic_missile"])
-	caster.upgrade("magic_missile", SpellCaster.UPGRADE_DICE)
-	assert_str(caster.damage_for("magic_missile").to_text()).is_equal("3x2d4+1")
+	caster.upgrade("magic_missile", SpellCaster.UPGRADE_DIE_SIZE)
+	assert_str(caster.damage_for("magic_missile").to_text()).is_equal("3x1d6+1")
 	assert_int(caster.cast("magic_missile", _rat(Vector2(100.0, 0.0))).size()).is_equal(3)
 
 
@@ -116,9 +116,9 @@ func test_cantrips_roll_two_dice_from_level_5() -> void:
 	assert_str(caster.damage_for("ray_of_frost").to_text()).is_equal("2d8")
 	assert_str(caster.damage_for("shocking_grasp").to_text()).is_equal("2d8")
 	assert_str(caster.damage_for("magic_missile").to_text()).is_equal("3x1d4+1")
-	# An upgrade adds on top: 1 + 1 (level 5) + 1 (upgrade) = 3d10.
-	caster.upgrade("fire_bolt", SpellCaster.UPGRADE_DICE)
-	assert_str(caster.damage_for("fire_bolt").to_text()).is_equal("3d10")
+	# T-014: the bigger die keeps the level 5 die: 2d10 → 2d12.
+	caster.upgrade("fire_bolt", SpellCaster.UPGRADE_DIE_SIZE)
+	assert_str(caster.damage_for("fire_bolt").to_text()).is_equal("2d12")
 
 
 func test_player_level_5_scales_cantrips() -> void:

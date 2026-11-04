@@ -104,11 +104,13 @@ func test_fireball_card_only_dice_after_level_5() -> void:
 	assert_bool(keys.has("spell/fireball/")).is_false()
 
 
-# Upgrades: dice and cooldown for every known spell; radius only with radius_px > 0.
+# Upgrades: bigger die and cooldown for every known auto spell (T-014: no «+1 die» for them);
+# radius only with radius_px > 0.
 func test_upgrade_candidates() -> void:
 	var caster: SpellCaster = _caster()
 	var keys: PackedStringArray = _keys(LevelUpChoices.candidates(caster, 2))
-	assert_bool(keys.has("upgrade/fire_bolt/dice")).is_true()
+	assert_bool(keys.has("upgrade/fire_bolt/die_size")).is_true()
+	assert_bool(keys.has("upgrade/fire_bolt/dice")).is_false()
 	assert_bool(keys.has("upgrade/fire_bolt/cooldown")).is_true()
 	assert_bool(keys.has("upgrade/fire_bolt/radius")).is_false()
 	assert_bool(caster.can_upgrade("fire_bolt", SpellCaster.UPGRADE_RADIUS)).is_false()
@@ -117,17 +119,15 @@ func test_upgrade_candidates() -> void:
 # (г) Five upgrades in total per spell, then no more upgrade cards for it.
 func test_at_most_5_upgrades_per_spell() -> void:
 	var caster: SpellCaster = _caster(["fire_bolt", "ray_of_frost"])
-	for i: int in 3:
-		assert_bool(caster.upgrade("fire_bolt", SpellCaster.UPGRADE_DICE)).is_true()
-	for i: int in 2:
+	assert_bool(caster.upgrade("fire_bolt", SpellCaster.UPGRADE_DIE_SIZE)).is_true()  # d10 → d12
+	for i: int in 4:
 		assert_bool(caster.upgrade("fire_bolt", SpellCaster.UPGRADE_COOLDOWN)).is_true()
 	assert_int(caster.upgrade_count("fire_bolt")).is_equal(5)
-	assert_bool(caster.upgrade("fire_bolt", SpellCaster.UPGRADE_DICE)).is_false()
 	assert_bool(caster.upgrade("fire_bolt", SpellCaster.UPGRADE_COOLDOWN)).is_false()
 	assert_int(caster.upgrade_count("fire_bolt")).is_equal(5)
 	for key: String in _keys(LevelUpChoices.candidates(caster, 5)):
 		assert_bool(key.begins_with("upgrade/fire_bolt")).override_failure_message(key).is_false()
-	assert_bool(_keys(LevelUpChoices.candidates(caster, 5)).has("upgrade/ray_of_frost/dice")).is_true()
+	assert_bool(_keys(LevelUpChoices.candidates(caster, 5)).has("upgrade/ray_of_frost/die_size")).is_true()
 
 
 func test_fewer_candidates_give_fewer_cards() -> void:
@@ -140,6 +140,6 @@ func test_apply_learns_or_upgrades() -> void:
 	var caster: SpellCaster = _caster()
 	assert_bool(LevelUpChoices.apply({"type": LevelUpChoices.TYPE_SPELL, "spell_id": "magic_missile"}, caster)).is_true()
 	assert_bool(caster.knows("magic_missile")).is_true()
-	var card: Dictionary = {"type": LevelUpChoices.TYPE_UPGRADE, "spell_id": "fire_bolt", "upgrade": SpellCaster.UPGRADE_DICE}
+	var card: Dictionary = {"type": LevelUpChoices.TYPE_UPGRADE, "spell_id": "fire_bolt", "upgrade": SpellCaster.UPGRADE_DIE_SIZE}
 	assert_bool(LevelUpChoices.apply(card, caster)).is_true()
-	assert_int(caster.upgrade_level("fire_bolt", SpellCaster.UPGRADE_DICE)).is_equal(1)
+	assert_int(caster.upgrade_level("fire_bolt", SpellCaster.UPGRADE_DIE_SIZE)).is_equal(1)

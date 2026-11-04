@@ -1,22 +1,41 @@
 """Summarise bot logs: python3 tools/bot_summary.py LABEL SEED [SEED...]"""
-import re, sys, statistics
+import os, re, sys, statistics
 label, seeds = sys.argv[1], sys.argv[2:]
+reports = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "reports")
 levels, ends, other, errors = {}, [], [], 0
+# T-014: "BOT damage <source> <total> (<share>%)", "BOT damage total <sum> dps <x>",
+# "BOT damage vs <target> <total>" -> per-seed values, averaged over the seeds that have them.
+damage, damage_order = {}, []
 for s in seeds:
     try:
-        text = open(f"reports/bot_{label}_seed{s}.log", encoding="utf-8").read()
+        text = open(os.path.join(reports, f"bot_{label}_seed{s}.log"), encoding="utf-8").read()
     except OSError:
         print(f"seed {s}: no log"); continue
     errors += len(re.findall(r"^(?:ERROR|WARNING)", text, re.M))
     for lvl, t, target in re.findall(r"^BOT level (\d+) at ([\d.]+) s \(target (\d+) s\)", text, re.M):
         levels.setdefault(int(lvl), {"t": [], "target": int(target)})["t"].append(float(t))
     ends += [f"seed {s}: " + l[4:] for l in re.findall(r"^BOT end.*$", text, re.M)]
-    other += [f"seed {s}: " + l[4:] for l in re.findall(r"^BOT (?!level|start|end|dm roll).*$", text, re.M)]
+    other += [f"seed {s}: " + l[4:] for l in re.findall(r"^BOT (?!level|start|end|dm roll|damage ).*$", text, re.M)]
+    for total, dps in re.findall(r"^BOT damage total (\d+) dps ([\d.]+)", text, re.M):
+        damage.setdefault("total", []).append(float(total)); damage.setdefault("dps", []).append(float(dps))
+    for target, total in re.findall(r"^BOT damage vs (\w+) (\d+)", text, re.M):
+        damage.setdefault("vs " + target, []).append(float(total))
+    for source, total in re.findall(r"^BOT damage (?!total |vs )(\w+) (\d+) \(", text, re.M):
+        if source not in damage_order: damage_order.append(source)
+        damage.setdefault(source, []).append(float(total))
 print(f"== bot runs '{label}', seeds {' '.join(seeds)} ==")
 print("level | mean time | min-max | target | diff")
 for lvl in sorted(levels):
     t = levels[lvl]["t"]; tg = levels[lvl]["target"]; m = statistics.mean(t)
     print(f"{lvl:5} | {m:8.1f}s | {min(t):.0f}-{max(t):.0f}s | {tg:5}s | {m - tg:+.0f}s ({len(t)}/{len(seeds)} seeds)")
+if damage:
+    total = statistics.mean(damage.get("total", [0])) or 1
+    print(f"-- damage by source (mean over {len(damage.get('total', []))} seeds) --")
+    for source in damage_order:
+        m = statistics.mean(damage[source])
+        print(f"{source:15} | {m:9.0f} | {100 * m / total:5.1f}%")
+    for key in ["total", "dps"] + sorted(k for k in damage if k.startswith("vs ")):
+        if key in damage: print(f"{key:15} | {statistics.mean(damage[key]):9.1f}")
 print("-- events --"); print("\n".join(other) or "(none)")
 print("-- ends --"); print("\n".join(ends) or "(none)")
 print(f"ERROR/WARNING lines in bot logs: {errors}")
