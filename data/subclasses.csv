@@ -1,0 +1,3 @@
+id,effect_params
+ruin,fire_lightning_flat=2
+fate,cast_crit_from=16;crit_refunds_slot=true;slot1_recharge_s=12

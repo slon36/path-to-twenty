@@ -71,3 +71,10 @@ UI_BOSS_WINDOW,%d s,%d с
 UI_VICTORY,Victory!,Победа!
 UI_RUN_TIME,Run time: %s,Время забега: %s
 UI_HERO_LEVEL,Hero level: %d,Уровень героя: %d
+SUBCLASS_RUIN_NAME,Ruin,Разрушение
+SUBCLASS_RUIN_DESC,Steady heavy damage: +2 to fire and lightning,Ровный мощный урон: +2 к огню и молнии
+SUBCLASS_FATE_NAME,Fate,Судьба
+SUBCLASS_FATE_DESC,"Bend the fate of the die: crit on 16–20, a crit returns the slot","Управляй судьбой кубика: крит на 16–20, крит возвращает ячейку"
+UI_SUBCLASS_TITLE,Level %d! Choose your subclass,Уровень %d! Выберите подкласс
+UI_SUBCLASS_HINT,Click a card or press 1 / 2,Нажмите на карточку или 1 / 2
+UI_REWARD_FATE,"subclass Fate (casts crit on %d–20, a crit returns the slot)","подкласс Судьба (касты критуют на %d–20, крит возвращает ячейку)"

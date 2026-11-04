@@ -136,7 +136,7 @@ func test_dice_mode_multipliers() -> void:
 			.is_equal_approx(expected_up[face], 0.0001)
 		assert_float(caster.multiplier(face, BOTH)).override_failure_message("both %d" % face) \
 			.is_equal_approx(expected_both[face], 0.0001)
-		assert_bool(ManualCaster.doubles_dice(face)).is_equal(face == 20)
+		assert_bool(caster.doubles_dice(face)).is_equal(face == 20)
 		assert_bool(ManualCaster.is_fizzle(face, UP)).is_false()
 		assert_bool(ManualCaster.is_fizzle(face, BOTH)).is_equal(face == 1)
 

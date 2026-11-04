@@ -15,6 +15,7 @@ extends CharacterBody2D
 ## particles (the main scene makes them).
 ## T-012: Shocked (Shocking Grasp) for a short time: no contact damage and the enemy stands still;
 ## moves_while_shocked (the boss) — only no contact damage, it keeps walking.
+## T-013: while Shocked the enemy has a light blue outline (outside the Burning one when both).
 
 signal died(enemy: Enemy)
 ## style tells the damage number how to look (HitStyle.SYNERGY — orange, T-007).
@@ -66,6 +67,9 @@ const OVAL_WIDTH: float = 0.75
 ## Outline while Burning (T-007: «горящий враг заметен — оранжевая обводка»).
 @export var burning_outline_color: Color = Color(1.0, 0.5, 0.1)
 @export var burning_outline_width: float = 4.0
+## Outline while Shocked (T-013: «враг под Shocked получает голубой контур»).
+@export var shocked_outline_color: Color = Color(0.45, 0.85, 1.0)
+@export var shocked_outline_width: float = 4.0
 ## Extra gap, px, at which the enemy still counts as touching: solid bodies stop at the edge.
 @export var contact_margin: float = 4.0
 ## White flash on a hit (T-011: 0.05 s of game time), colour of the body meanwhile.
@@ -146,7 +150,18 @@ func _draw() -> void:
 		draw_set_transform(Vector2.ZERO, facing_angle(), Vector2(OVAL_LENGTH, OVAL_WIDTH))
 	draw_circle(Vector2.ZERO, radius, fill)
 	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 24, line_color, line_width, true)
+	if is_shocked():
+		var shock_radius: float = radius + (line_width if is_burning() else 0.0)
+		draw_arc(Vector2.ZERO, shock_radius, 0.0, TAU, 24, shocked_outline_color, shocked_outline_width, true)
 	draw_set_transform(Vector2.ZERO)
+
+
+## Outline colours drawn now, inside out (T-013 tests): the base or Burning one, then Shocked.
+func outline_colors() -> Array[Color]:
+	var result: Array[Color] = [burning_outline_color if is_burning() else outline_color]
+	if is_shocked():
+		result.append(shocked_outline_color)
+	return result
 
 
 ## Body colour now: white during the hit flash, blue while Slowed, else the role colour.
@@ -319,6 +334,8 @@ func slow_time_left() -> float:
 func apply_shocked(seconds: float) -> void:
 	if is_dead() or seconds <= 0.0:
 		return
+	if not is_shocked():
+		queue_redraw()  # T-013: the blue outline appears
 	_shock_left = maxf(_shock_left, seconds)
 
 
@@ -364,6 +381,7 @@ func tick_status(delta: float) -> void:
 		_shock_left = maxf(_shock_left - delta, 0.0)
 		if _shock_left <= TIME_EPSILON:
 			_shock_left = 0.0
+			queue_redraw()  # the blue outline goes
 	if _slow_left > 0.0:
 		_slow_left = maxf(_slow_left - delta, 0.0)
 		if _slow_left == 0.0:

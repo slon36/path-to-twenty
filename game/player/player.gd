@@ -8,6 +8,9 @@ extends CharacterBody2D
 ## remembers the last moving direction for Misty Step.
 ## T-008: immortal (bot flag --immortal, measuring runs only) — damage does not lower health.
 ## T-011: damage makes the hero red for hurt_flash_seconds and emits hurt (sound, red screen edges).
+## T-013 (D-034): the subclass is chosen on level 3 (the main scene shows the choice) and applied by
+## choose_subclass from data/subclasses.csv: Ruin — +2 fire and lightning (direct hits); Fate —
+## manual casts crit on 16–20, a crit gives the slot back, circle 1 slots recharge in 12 s.
 
 signal health_changed(current: int, maximum: int)
 signal died
@@ -16,12 +19,16 @@ signal hurt(amount: int)
 ## A new level is applied. rewards — special rewards of this level for the «Received: …» plaque,
 ## each {"key": translation key, "args": Array for the key's %-placeholders}.
 signal leveled_up(level: int, rewards: Array[Dictionary])
+## The subclass was chosen (T-013): the HUD shows its badge.
+signal subclass_chosen(id: String)
 
 ## prototype.md §2: subclass on level 3, ability score improvement on 4, power jump on 5.
 const SUBCLASS_LEVEL: int = 3
 const ASI_LEVEL: int = 4
 const POWER_LEVEL: int = 5
-## Subclass Ruin: its damage types (prototype.md §2: «+2 к урону огнём и молнией»).
+## Subclasses in the order of the choice cards (T-013: 1 — Ruin, 2 — Fate).
+const SUBCLASSES: PackedStringArray = ["ruin", "fate"]
+## Damage types of the effect fire_lightning_flat (Ruin, prototype.md §4: «+2 к урону огнём и молнией»).
 const RUIN_DAMAGE_TYPES: PackedStringArray = ["fire", "lightning"]
 
 ## Movement speed, px/s. Starting value (T-001: 220; T-012: 240 — owner's playtest), to be verified.
@@ -40,8 +47,6 @@ const RUIN_DAMAGE_TYPES: PackedStringArray = ["fire", "lightning"]
 @export var intelligence: int = 16
 ## Intelligence added on ASI_LEVEL (prototype.md §2: +2 INT).
 @export var asi_intelligence: int = 2
-## Ruin flat bonus to fire and lightning damage (prototype.md §2: +2).
-@export var ruin_damage_bonus: int = 2
 ## Red flash of the body on damage (T-011: 0.1 s of game time).
 @export var hurt_flash_seconds: float = 0.1
 @export var hurt_color: Color = Color(1.0, 0.2, 0.2)
@@ -50,7 +55,7 @@ var health: int = 0
 ## Bot flag --immortal (T-008): take_damage changes nothing. False in a normal game.
 var immortal: bool = false
 var level: int = 1
-## Subclass id, "" before SUBCLASS_LEVEL (prototype.md §2: ruin).
+## Subclass id, "" until chosen on SUBCLASS_LEVEL (T-013: ruin or fate).
 var subclass: String = ""
 ## Marked on POWER_LEVEL; the spell itself comes in T-007.
 var fireball_learned: bool = false
@@ -163,11 +168,6 @@ func apply_level(new_level: int) -> void:
 	spell_caster.hero_level = new_level
 	manual_caster.set_hero_level(new_level)
 	var rewards: Array[Dictionary] = []
-	if new_level == SUBCLASS_LEVEL:
-		subclass = "ruin"
-		for damage_type: String in RUIN_DAMAGE_TYPES:
-			spell_caster.add_type_bonus(damage_type, ruin_damage_bonus)
-		rewards.append({"key": "UI_REWARD_RUIN", "args": [ruin_damage_bonus]})
 	if new_level == ASI_LEVEL:
 		intelligence += asi_intelligence
 		rewards.append({"key": "UI_REWARD_ASI", "args": [asi_intelligence, spell_save_dc()]})
@@ -176,6 +176,38 @@ func apply_level(new_level: int) -> void:
 		rewards.append({"key": "UI_REWARD_CANTRIPS", "args": []})
 		rewards.append({"key": "UI_REWARD_FIREBALL", "args": []})
 	leveled_up.emit(new_level, rewards)
+
+
+## True when the hero has reached SUBCLASS_LEVEL and has not chosen a subclass yet (T-013).
+func needs_subclass() -> bool:
+	return level >= SUBCLASS_LEVEL and subclass.is_empty()
+
+
+## Applies a subclass from data/subclasses.csv once (T-013, D-034). Returns the reward line for
+## the «Received: …» plaque ({"key", "args"}); empty for an unknown id or a second choice.
+func choose_subclass(id: String) -> Dictionary:
+	var row: Dictionary = Data.subclasses.get(id, {})
+	if row.is_empty() or not subclass.is_empty():
+		return {}
+	subclass = id
+	var params: Dictionary = row["effect_params"]
+	var reward: Dictionary = {}
+	if params.has("fire_lightning_flat"):
+		var bonus: int = int(params["fire_lightning_flat"])
+		for damage_type: String in RUIN_DAMAGE_TYPES:
+			spell_caster.add_type_bonus(damage_type, bonus)
+		reward = {"key": "UI_REWARD_RUIN", "args": [bonus]}
+	if params.has("cast_crit_from"):
+		manual_caster.crit_from_face = int(params["cast_crit_from"])
+		reward = {"key": "UI_REWARD_FATE", "args": [manual_caster.crit_from_face]}
+	if params.has("crit_refunds_slot"):
+		manual_caster.crit_refunds_slot = bool(params["crit_refunds_slot"])
+	if params.has("slot1_recharge_s"):
+		var recharge: PackedFloat32Array = spell_slots.recharge_seconds
+		recharge[0] = float(params["slot1_recharge_s"])
+		spell_slots.recharge_seconds = recharge
+	subclass_chosen.emit(id)
+	return reward
 
 
 ## Proficiency bonus by level (D&D: +2 on 1–4, +3 on 5–8, +4 on 9–12; prototype.md §3).

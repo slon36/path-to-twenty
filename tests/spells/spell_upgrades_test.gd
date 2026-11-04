@@ -89,11 +89,15 @@ func test_ruin_bonus_only_fire_and_lightning() -> void:
 	player.apply_level(2)
 	assert_int(caster.damage_for("fire_bolt").flat).is_equal(0)
 	player.apply_level(3)
+	assert_str(player.subclass).is_equal("")  # T-013: chosen, not automatic
+	assert_int(caster.damage_for("fire_bolt").flat).is_equal(0)
+	player.choose_subclass("ruin")
 	assert_str(player.subclass).is_equal("ruin")
 	assert_int(caster.damage_for("fire_bolt").flat).is_equal(2)  # fire
 	assert_int(caster.damage_for("scorching_ray").flat).is_equal(2)  # fire
 	assert_int(caster.damage_for("fireball").flat).is_equal(2)  # fire
-	assert_int(caster.damage_for("shocking_grasp").flat).is_equal(2)  # lightning
+	assert_int(caster.damage_for("shocking_grasp").flat).is_equal(0)  # lightning aura: no bonus (D-034)
+	assert_int(caster.type_bonus("lightning")).is_equal(2)
 	assert_int(caster.damage_for("ray_of_frost").flat).is_equal(0)  # cold
 	assert_int(caster.damage_for("magic_missile").flat).is_equal(1)  # force: own +1 only
 	assert_int(caster.damage_for("thunderwave").flat).is_equal(0)  # thunder
@@ -121,6 +125,7 @@ func test_player_level_5_scales_cantrips() -> void:
 	var player: Player = auto_free(PLAYER_SCENE.instantiate()) as Player
 	add_child(player)
 	player.experience.add(85)  # level 5
+	player.choose_subclass("ruin")  # T-013
 	assert_int(player.level).is_equal(5)
 	assert_int(player.spell_caster.hero_level).is_equal(5)
 	# 2d10 plus Ruin +2 (level 3).

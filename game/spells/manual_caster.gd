@@ -20,6 +20,12 @@ extends Node2D
 ## T-011: roll_started and thunderwave_released for the sounds; on a natural 20 the spell effect
 ## (wave, fire mote, blast rings) is gold and goes to gold_effects — a layer over the grey world —
 ## and the cast die lives there too (set_gold_layer), so both stay in colour during the slow motion.
+## T-013 (D-034, subclass Fate): a cast crits from crit_from_face (Fate 16; otherwise only 20) —
+## a crit doubles the dice and replaces the face multiplier in both die modes; with
+## crit_refunds_slot the spent slot comes back at once (slot_refunded, the HUD pips flash).
+## A Fate crit on 16–19 is purple (die, a short purple wave around the hero, fate_crit) — no slow
+## motion, no grey world; gold and the slow motion stay with the natural 20 only (D-033).
+## Auto attacks are not touched: they crit only on a natural 20 (DamageDice.roll_hit).
 
 signal spell_cast(spell_id: String)
 ## A cast did not happen: button 0..2 and the reason (Result).
@@ -37,6 +43,10 @@ signal dice_mode_changed(mode: DiceMode)
 signal exploded(center: Vector2, radius: float, natural_20: bool)
 ## Misty Step moved the hero (T-012: its sound).
 signal teleported(from: Vector2, to: Vector2)
+## A Fate crit on a face below 20 (T-013): purple, no slow motion.
+signal fate_crit(face: int)
+## A crit gave back the slot of its circle (T-013, Fate).
+signal slot_refunded(circle: int)
 
 ## NO_TARGET — Fireball with no enemy in range (T-007): nothing spent.
 enum Result { CAST, INACTIVE, LOCKED, NO_TARGET, NO_SLOT, BUSY }
@@ -84,6 +94,11 @@ static var dice_mode: DiceMode = DiceMode.UP_ONLY
 @export var natural_20_blast_color: Color = Color(1.0, 0.95, 0.6, 0.9)
 ## Spell effect of a natural 20 cast (T-011, D-033: «заклинание золотое»): the CastDie gold.
 @export var natural_20_effect_color: Color = Color(1.0, 0.8, 0.15, 0.95)
+## Fate crit on 16–19 (T-013: «фиолетовая вспышка кубика и короткая фиолетовая волна»), looks only.
+@export var fate_color: Color = Color(0.72, 0.38, 1.0, 0.95)
+@export var fate_wave_seconds: float = 0.25
+## The purple wave grows from the hero's edge to this radius, px.
+@export var fate_wave_radius: float = 90.0
 
 ## Hero, damage numbers source and slots — set by Player.setup through setup().
 var hero: Player = null
@@ -96,6 +111,10 @@ var effects: Node = null
 var gold_effects: Node = null
 ## False — no casting (hero died).
 var active: bool = true
+## Lowest face of a manual cast that crits (D-028: 20; subclass Fate — cast_crit_from=16, T-013).
+var crit_from_face: int = 20
+## A crit of a cast gives its slot back (subclass Fate — crit_refunds_slot, T-013).
+var crit_refunds_slot: bool = false
 
 ## Roll in progress: {"spell_id", "face", "mode", "left"}; empty when none.
 var _pending: Dictionary = {}
@@ -217,10 +236,15 @@ func finish_roll() -> void:
 	_pending = {}
 	var face: int = pending["face"]
 	var mode: DiceMode = pending["mode"]
-	_die.reveal(face, Dice.is_nat20(face), is_fizzle(face, mode))
+	_die.reveal(face, Dice.is_nat20(face), is_fizzle(face, mode), is_fate_crit(face))
 	roll_revealed.emit(face, mode)
 	if Dice.is_nat20(face):
 		natural_20.emit()
+	elif is_fate_crit(face):
+		_fate_wave()
+		fate_crit.emit(face)
+	if is_crit(face) and crit_refunds_slot:
+		refund_slot(pending["spell_id"])
 	if not active or hero == null or hero.is_dead():
 		return
 	match pending["spell_id"]:
@@ -235,17 +259,36 @@ func finish_roll() -> void:
 
 # --- Cast die ---------------------------------------------------------------------------------
 
-## Damage multiplier of a face (prototype.md §5). Natural 20 is ×1.0 here: it doubles the dice.
+## Damage multiplier of a face (prototype.md §5). A crit (natural 20, Fate 16–19) is ×1.0 here:
+## it doubles the dice instead (T-013: the Fate crit replaces the face multiplier).
 func multiplier(face: int, mode: DiceMode) -> float:
-	if Dice.is_nat20(face):
+	if is_crit(face):
 		return 1.0
 	if mode == DiceMode.UP_ONLY:
 		return up_bonus if face >= up_bonus_from_face else 1.0
 	return fizzle_multiplier if face == 1 else 1.0
 
 
-static func doubles_dice(face: int) -> bool:
-	return Dice.is_nat20(face)
+## True when a cast face crits: a natural 20, or from crit_from_face up (Fate: 16–20, T-013).
+func is_crit(face: int) -> bool:
+	return Dice.is_nat20(face) or face >= crit_from_face
+
+
+## A crit of Fate below 20 (T-013): purple, without the natural 20 slow motion.
+func is_fate_crit(face: int) -> bool:
+	return is_crit(face) and not Dice.is_nat20(face)
+
+
+## A crit doubles the damage dice (D&D; natural 20 and Fate crits).
+func doubles_dice(face: int) -> bool:
+	return is_crit(face)
+
+
+## Gives back the slot a spell spent (T-013, Fate crit). The HUD flashes the pips (slot_refunded).
+func refund_slot(spell_id: String) -> void:
+	var circle: int = int(Data.spells[spell_id]["circle"])
+	slots.refund(circle, int(Data.spells[spell_id]["slot_cost"]))
+	slot_refunded.emit(circle)
 
 
 static func is_fizzle(face: int, mode: DiceMode) -> bool:
@@ -320,7 +363,7 @@ func thunderwave(face: int, mode: DiceMode, center: Vector2) -> Array[Dictionary
 		result.append({"enemy": enemy, "save": save, "saved": saved, "amount": dealt, "synergy": extra})
 		if not enemy.is_dead() and distance > 0.0:
 			knock_back(enemy, center, distance)
-	var gold: bool = doubles_dice(face)
+	var gold: bool = Dice.is_nat20(face)
 	var color: Color = natural_20_effect_color if gold else DAMAGE_COLORS.get(row["damage_type"], Color.WHITE)
 	_ring(center, radius * wave_start, radius, color, false, wave_seconds, gold)
 	thunderwave_released.emit(center, radius, gold)
@@ -387,10 +430,10 @@ static func count_neighbours(enemy: Enemy, enemies: Array[Enemy], radius: float)
 func launch_fireball(face: int, mode: DiceMode, from: Vector2, to: Vector2) -> void:
 	var travel: float = float(Data.spells["fireball"]["params"].get("travel_s", 0.0))
 	var node: FireballShot = null
-	var parent: Node = _effects_node(doubles_dice(face))
+	var parent: Node = _effects_node(Dice.is_nat20(face))
 	if parent != null:
 		node = FireballShot.new()
-		if doubles_dice(face):
+		if Dice.is_nat20(face):
 			node.color = natural_20_effect_color
 		parent.add_child(node)
 		node.global_position = from
@@ -438,13 +481,13 @@ func fireball(face: int, mode: DiceMode, center: Vector2) -> Array[Dictionary]:
 		var dealt: int = damage_after_save(amount, saved)
 		result.append({"enemy": enemy, "save": save, "saved": saved, "amount": dealt})
 		enemy.take_damage(dealt, doubles_dice(face))
-	var gold: bool = doubles_dice(face)
+	var gold: bool = Dice.is_nat20(face)
 	var color: Color = natural_20_effect_color if gold else DAMAGE_COLORS.get(row["damage_type"], Color.WHITE)
 	_ring(center, radius * wave_start, radius, Color(color, blast_fill_alpha), true, blast_seconds, gold)
 	_ring(center, radius * wave_start, radius, color, false, blast_seconds, gold)
 	if gold:
 		_ring(center, radius, radius * natural_20_blast_scale, natural_20_blast_color, false, blast_seconds * 1.3, true)
-	exploded.emit(center, radius, doubles_dice(face))
+	exploded.emit(center, radius, gold)
 	return result
 
 
@@ -486,6 +529,13 @@ func _start_roll(id: String) -> void:
 		_pending["point"] = target.global_position if target != null else hero.global_position
 	_die.start()
 	roll_started.emit(id)
+
+
+## Fate crit (T-013): a short purple wave from the hero's edge, on the normal effects layer.
+func _fate_wave() -> void:
+	if hero == null:
+		return
+	_ring(hero.global_position, hero.radius, fate_wave_radius, fate_color, false, fate_wave_seconds)
 
 
 ## Where an effect goes: a natural 20 one — to gold_effects when set (T-011), else effects.

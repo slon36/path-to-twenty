@@ -240,7 +240,9 @@ func test_no_synergy_without_burning() -> void:
 
 # T-008 (а): with Ruin (level 3) the synergy is 2d6+2 — the fire bonus of the hero.
 func test_synergy_gets_ruin_bonus() -> void:
-	var caster: ManualCaster = _player(3).manual_caster
+	var player: Player = _player(3)
+	player.choose_subclass("ruin")  # T-013: chosen on level 3, not automatic
+	var caster: ManualCaster = player.manual_caster
 	assert_int(caster.spell_caster.type_bonus("fire")).is_equal(2)
 	assert_str(caster.synergy_dice("2d6").to_text()).is_equal("2d6+2")
 	for seed_value: int in 30:
@@ -260,7 +262,10 @@ func test_synergy_gets_ruin_bonus() -> void:
 # not doubled. Without Ruin (level 1) it is 4d6.
 func test_synergy_doubles_dice_on_natural_20() -> void:
 	for level: int in [1, 3]:
-		var caster: ManualCaster = _player(level).manual_caster
+		var player: Player = _player(level)
+		if level >= 3:
+			player.choose_subclass("ruin")  # T-013
+		var caster: ManualCaster = player.manual_caster
 		var bonus: int = 2 if level >= 3 else 0
 		var seen_above_plain_max: bool = false
 		for seed_value: int in 40:

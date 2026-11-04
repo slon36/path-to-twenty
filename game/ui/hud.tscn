@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://game/ui/hud.gd" id="1_hud"]
 [ext_resource type="PackedScene" path="res://game/ui/level_up_panel.tscn" id="2_level_up"]
@@ -6,6 +6,8 @@
 [ext_resource type="Script" path="res://game/ui/dm_roll_banner.gd" id="4_dm_roll"]
 [ext_resource type="Script" path="res://game/ui/boss_bar.gd" id="5_boss_bar"]
 [ext_resource type="Shader" path="res://game/ui/hurt_edges.gdshader" id="6_hurt_edges"]
+[ext_resource type="Script" path="res://game/ui/subclass_badge.gd" id="7_subclass_badge"]
+[ext_resource type="Script" path="res://game/ui/subclass_panel.gd" id="8_subclass_panel"]
 
 [sub_resource type="ShaderMaterial" id="ShaderMaterial_hurt"]
 shader = ExtResource("6_hurt_edges")
@@ -87,6 +89,21 @@ grow_horizontal = 0
 auto_translate_mode = 2
 theme_override_font_sizes/font_size = 36
 horizontal_alignment = 2
+
+[node name="SubclassBadge" type="Control" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 3
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -236.0
+offset_top = 90.0
+offset_right = -188.0
+offset_bottom = 138.0
+grow_horizontal = 0
+mouse_filter = 2
+script = ExtResource("7_subclass_badge")
 
 [node name="DiceModeLabel" type="Label" parent="."]
 unique_name_in_owner = true
@@ -190,6 +207,17 @@ mouse_filter = 2
 
 [node name="LevelUpPanel" parent="." instance=ExtResource("2_level_up")]
 unique_name_in_owner = true
+
+[node name="SubclassPanel" type="Control" parent="."]
+unique_name_in_owner = true
+process_mode = 3
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("8_subclass_panel")
 
 [node name="GameOver" type="Control" parent="."]
 unique_name_in_owner = true

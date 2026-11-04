@@ -1,6 +1,7 @@
 extends Node
 ## Loads content tables data/spells.csv and data/enemies.csv into dictionaries by id (T-002);
 ## T-009: and data/dm_rolls.csv (DM Roll events; its effect column is parsed like params).
+## T-013: and data/subclasses.csv (subclasses of level 3, D-034; effect_params parsed like params).
 ## Registered as autoload "Data" (T-004; no class_name, conventions.md §4), loaded once at start.
 ## Columns — docs/templates.md («Заклинание», «Враг»). Values are kept as strings;
 ## the systems that use them convert numbers themselves. Exception: the spell column params
@@ -10,6 +11,7 @@ extends Node
 const SPELLS_PATH: String = "res://data/spells.csv"
 const ENEMIES_PATH: String = "res://data/enemies.csv"
 const DM_ROLLS_PATH: String = "res://data/dm_rolls.csv"
+const SUBCLASSES_PATH: String = "res://data/subclasses.csv"
 
 const SPELL_COLUMNS: PackedStringArray = [
 	"id", "name_en", "name_ru", "class", "circle", "school", "trigger", "slot_cost",
@@ -23,6 +25,8 @@ const ENEMY_COLUMNS: PackedStringArray = [
 ]
 ## DM Roll events (T-009, templates.md «Событие Броска Мастера»).
 const DM_ROLL_COLUMNS: PackedStringArray = ["face_from", "face_to", "id", "effect", "duration_s", "tone"]
+## Subclasses (T-013, templates.md «Подкласс»): name and text — keys SUBCLASS_<ID>_NAME / _DESC.
+const SUBCLASS_COLUMNS: PackedStringArray = ["id", "effect_params"]
 
 ## spell id → {column: value}
 var spells: Dictionary[String, Dictionary] = {}
@@ -30,6 +34,8 @@ var spells: Dictionary[String, Dictionary] = {}
 var enemies: Dictionary[String, Dictionary] = {}
 ## DM Roll event id → {column: value}; effect is parsed into a Dictionary ("xp=2" → {"xp": 2}).
 var dm_rolls: Dictionary[String, Dictionary] = {}
+## subclass id → {column: value}; effect_params is parsed into a Dictionary, in file order.
+var subclasses: Dictionary[String, Dictionary] = {}
 
 
 func _init() -> void:
@@ -45,7 +51,11 @@ func load_all() -> bool:
 	dm_rolls = load_table(DM_ROLLS_PATH, DM_ROLL_COLUMNS)
 	for id: String in dm_rolls:
 		dm_rolls[id]["effect"] = parse_params(dm_rolls[id]["effect"])
-	return not spells.is_empty() and not enemies.is_empty() and not dm_rolls.is_empty()
+	subclasses = load_table(SUBCLASSES_PATH, SUBCLASS_COLUMNS)
+	for id: String in subclasses:
+		subclasses[id]["effect_params"] = parse_params(subclasses[id]["effect_params"])
+	return not spells.is_empty() and not enemies.is_empty() and not dm_rolls.is_empty() \
+		and not subclasses.is_empty()
 
 
 ## Parses the params column (templates.md): "projectile_speed=600;homing=true;slow=0.3" →
