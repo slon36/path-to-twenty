@@ -4,6 +4,8 @@ extends Node2D
 ## start() — faces run for the roll time; reveal() — the real face stays for hold_seconds and fades.
 ## Natural 20 — bigger and gold (prototype.md §8); «fizzle» under a 1 in the both-ways mode.
 ## The running faces are a fixed cycle, not Dice: looks must not change the run's rolls (conventions.md §4).
+## T-011: the die can live on another canvas layer (the gold layer over the grey world of a natural
+## 20); then it follows `anchor` (the hero's ManualCaster) at anchor_offset every frame.
 
 ## Seconds between shown faces while rolling.
 @export var face_step: float = 0.03
@@ -25,6 +27,10 @@ extends Node2D
 var shown_face: int = 20
 var is_nat20: bool = false
 var is_fizzle: bool = false
+
+## Node the die follows when it is not its child (T-011); null — the die stays where its parent puts it.
+var anchor: Node2D = null
+var anchor_offset: Vector2 = Vector2.ZERO
 
 var _rolling: bool = false
 var _age: float = 0.0
@@ -92,6 +98,7 @@ func is_rolling() -> bool:
 
 
 func advance(delta: float) -> void:
+	follow_anchor()
 	if not visible:
 		return
 	if _rolling:
@@ -103,6 +110,12 @@ func advance(delta: float) -> void:
 	modulate.a = clampf(_left / fade_seconds, 0.0, 1.0) if fade_seconds > 0.0 else 1.0
 	if _left <= 0.0:
 		visible = false
+
+
+## Moves the die over its anchor (T-011: the die on the gold layer follows the hero).
+func follow_anchor() -> void:
+	if is_instance_valid(anchor):
+		global_position = anchor.global_position + anchor_offset
 
 
 func _spin() -> float:

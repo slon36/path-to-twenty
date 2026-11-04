@@ -1,0 +1,17 @@
+[remap]
+
+importer="com.timothyqiu.gdfxr.importer"
+type="AudioStreamWAV"
+uid="uid://bk8vgbh7hqcyc"
+path="res://.godot/imported/thunderwave.sfxr-7a60703934d185dd42555ae5481247b7.sample"
+
+[deps]
+
+source_file="res://assets/audio/thunderwave.sfxr"
+dest_files=["res://.godot/imported/thunderwave.sfxr-7a60703934d185dd42555ae5481247b7.sample"]
+
+[params]
+
+loop=false
+bit_depth=0
+sample_rate=0

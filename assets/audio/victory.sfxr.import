@@ -1,0 +1,17 @@
+[remap]
+
+importer="com.timothyqiu.gdfxr.importer"
+type="AudioStreamWAV"
+uid="uid://dvwcwtuyaq77k"
+path="res://.godot/imported/victory.sfxr-bf59a65d565cd8cc030c6e2128be8b69.sample"
+
+[deps]
+
+source_file="res://assets/audio/victory.sfxr"
+dest_files=["res://.godot/imported/victory.sfxr-bf59a65d565cd8cc030c6e2128be8b69.sample"]
+
+[params]
+
+loop=false
+bit_depth=0
+sample_rate=0

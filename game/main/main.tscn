@@ -1,4 +1,4 @@
-[gd_scene load_steps=8 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://game/main/main.gd" id="1_main"]
 [ext_resource type="Script" path="res://game/main/grid.gd" id="2_grid"]
@@ -7,6 +7,11 @@
 [ext_resource type="PackedScene" path="res://game/ui/hud.tscn" id="5_hud"]
 [ext_resource type="Script" path="res://game/main/shake_camera.gd" id="6_camera"]
 [ext_resource type="Script" path="res://game/systems/dm_roll.gd" id="7_dm_roll"]
+[ext_resource type="Shader" path="res://game/main/grey_world.gdshader" id="8_grey"]
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_grey"]
+shader = ExtResource("8_grey")
+shader_parameter/amount = 1.0
 
 [node name="Main" type="Node2D"]
 process_mode = 3
@@ -55,3 +60,23 @@ script = ExtResource("6_camera")
 process_mode = 1
 
 [node name="Hud" parent="." instance=ExtResource("5_hud")]
+
+[node name="GreyLayer" type="CanvasLayer" parent="."]
+layer = 5
+
+[node name="Grey" type="ColorRect" parent="GreyLayer"]
+visible = false
+material = SubResource("ShaderMaterial_grey")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="GoldLayer" type="CanvasLayer" parent="."]
+layer = 6
+follow_viewport_enabled = true
+
+[node name="GoldEffects" type="Node2D" parent="GoldLayer"]
+process_mode = 1

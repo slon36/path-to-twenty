@@ -11,23 +11,28 @@ CLAUDE.md
 game/                  ← всё игровое, по фичам: сцена и её скрипт рядом
   main/                  main.tscn, main.gd — точка входа
   player/                player.tscn, player.gd
-  enemies/               enemy, spawner, кристаллы; boss.gd, totem.gd (босс и тотемы)
+  enemies/               enemy, spawner, кристаллы; boss.gd, totem.gd (босс и тотемы),
+                         death_burst.gd (частицы смерти врага)
   spells/                spell_caster.gd (автоатаки), manual_caster.gd (ручные), spell_slots.gd (ячейки),
                          cast_die.gd (кубик над героем), fade_ring.gd (волна), fireball_shot.gd, projectile.tscn
   ui/                    интерфейс боя, выбор уровня; cast_bar.gd, slot_pips.gd (кнопки и ячейки),
-                         dm_roll_banner.gd (плашка Броска Мастера), boss_bar.gd (полоса босса)
-  main/                  … и shake_camera.gd (тряска)
+                         dm_roll_banner.gd (плашка Броска Мастера), boss_bar.gd (полоса босса),
+                         hurt_edges.gdshader (красные края экрана)
+  main/                  … и shake_camera.gd (тряска), grey_world.gdshader (серый мир натуральной 20)
   pickups/               кристаллы опыта (сейчас лежат в enemies/, перенести при случае)
   systems/               общие системы: dice.gd (автозагрузка Dice), game_data.gd (автозагрузка Data),
-                         damage_dice.gd (разбор «3x1d4+1»), dm_roll.gd (Бросок Мастера)
+                         damage_dice.gd (разбор «3x1d4+1»), dm_roll.gd (Бросок Мастера),
+                         sound.gd (автозагрузка Sound: звуки, шина Sound, M)
 data/                  ← таблицы контента и перевод
   translations.csv
   spells.csv, enemies.csv  (этап 2–4, формат — docs/templates.md)
 assets/
-  art/  audio/  fonts/
-addons/                ← сторонние дополнения (gdUnit4 и др.), версия зафиксирована
+  art/  audio/  fonts/   audio/ — исходники звуков <id>.sfxr (gdfxr импортирует их как AudioStreamWAV)
+addons/                ← сторонние дополнения (gdUnit4, gdfxr), версия зафиксирована
 tests/                 ← тесты, повторяют структуру game/
-tools/                 ← вспомогательные скрипты (импорт SRD, бот баланса)
+tools/                 ← вспомогательные скрипты (импорт SRD, бот баланса, make_sounds.gd — звуки)
+default_bus_layout.tres  ← шины звука: Master и Sound (громкость — настройка
+                         path_to_twenty/audio/sound_volume в project.godot, 0..1)
 docs/                  ← документы дизайна (главная копия, D-004)
 ```
 Почему «по фичам», а не «scenes/ отдельно, scripts/ отдельно»: сцену и её код почти всегда
@@ -66,7 +71,7 @@ docs/                  ← документы дизайна (главная к�
 ## 5. Управление
 - Действия в Input Map: `move_left`, `move_right`, `move_up`, `move_down`,
   `cast_1`, `cast_2`, `cast_3`, `pause`, `toggle_language` (отладка),
-  `debug_learn_spell` (отладка).
+  `debug_learn_spell` (отладка), `toggle_sound`.
 - Клавиши назначать по **физическому коду** (physical keycode), чтобы WASD работали
   при русской раскладке на Mac.
 - Движение: стрелки и WASD, геймпад — левый стик (мёртвая зона 0.2). Диагональ не быстрее прямого движения.
@@ -78,6 +83,7 @@ docs/                  ← документы дизайна (главная к�
   | `play_again` | R, Enter | «ещё раз» после смерти (T-003) |
   | `toggle_dice_mode` | F2 (на Mac — fn+F2) | режим кубика на касте, отладка (T-006) |
   | выбор карточки уровня | 1, 2, 3 или мышь | во время паузы уровня клавиши заклинаний выбирают карточку (T-005) |
+  | `toggle_sound` | M | выключить / включить звук (шина Sound), работает и на паузе (T-011) |
   | `toggle_language` | L | только для отладки |
   | `debug_learn_spell` | F4 | отладка: выучить следующее авто-заклинание (fire_bolt → ray_of_frost → magic_missile), до появления уровней (T-004) |
 

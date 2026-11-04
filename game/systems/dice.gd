@@ -8,15 +8,20 @@ extends Node
 const D20_SIDES: int = 20
 
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
+## Looks-only randomness (T-011: sound pitch). A separate generator with the same seed, so
+## sounds never shift the run's rolls (the balance bot gets the same rolls as before).
+var _looks_rng: RandomNumberGenerator = RandomNumberGenerator.new()
 
 
 func _init() -> void:
 	_rng.randomize()
+	_looks_rng.randomize()
 
 
 ## Sets the run seed: from here on the roll sequence is repeatable.
 func set_seed(value: int) -> void:
 	_rng.seed = value
+	_looks_rng.seed = value
 
 
 ## One d20 roll, 1–20.
@@ -38,6 +43,11 @@ func roll(n: int, sides: int, flat: int = 0) -> int:
 ## Random float in [a, b] from the same generator (spawn angles and other non-dice randomness).
 func float_range(a: float, b: float) -> float:
 	return _rng.randf_range(a, b)
+
+
+## Random float in [a, b] for looks only (sound pitch, T-011): does not touch the run's rolls.
+func looks_float_range(a: float, b: float) -> float:
+	return _looks_rng.randf_range(a, b)
 
 
 ## Expected value of n dice with the given sides plus flat: 8d6 → 28.0, 1d4+1 → 3.5.

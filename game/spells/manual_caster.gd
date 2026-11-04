@@ -17,6 +17,9 @@ extends Node2D
 ## shown as a separate orange number. T-008 (prototype.md §4 v1.6): it is fire, so it gets the
 ## fire type bonus (Ruin +2), and a natural 20 of the cast doubles its dice too; T-009: and the
 ## face multiplier of the cast (×1.1 on 11–19).
+## T-011: roll_started and thunderwave_released for the sounds; on a natural 20 the spell effect
+## (wave, fire mote, blast rings) is gold and goes to gold_effects — a layer over the grey world —
+## and the cast die lives there too (set_gold_layer), so both stay in colour during the slow motion.
 
 signal spell_cast(spell_id: String)
 ## A cast did not happen: button 0..2 and the reason (Result).
@@ -25,6 +28,10 @@ signal cast_failed(button: int, reason: Result)
 signal roll_revealed(face: int, mode: DiceMode)
 ## Natural 20 on a manual cast: the main scene makes it loud (prototype.md §8).
 signal natural_20
+## A damaging cast started rolling its die (T-011: the dice sound).
+signal roll_started(spell_id: String)
+## Thunderwave went off at center (T-011: its sound).
+signal thunderwave_released(center: Vector2, radius: float, natural_20: bool)
 signal dice_mode_changed(mode: DiceMode)
 ## Fireball exploded at center (the main scene shakes the camera, prototype.md §8).
 signal exploded(center: Vector2, radius: float, natural_20: bool)
@@ -73,6 +80,8 @@ static var dice_mode: DiceMode = DiceMode.UP_ONLY
 @export var blast_fill_alpha: float = 0.5
 @export var natural_20_blast_scale: float = 1.5
 @export var natural_20_blast_color: Color = Color(1.0, 0.95, 0.6, 0.9)
+## Spell effect of a natural 20 cast (T-011, D-033: «заклинание золотое»): the CastDie gold.
+@export var natural_20_effect_color: Color = Color(1.0, 0.8, 0.15, 0.95)
 
 ## Hero, damage numbers source and slots — set by Player.setup through setup().
 var hero: Player = null
@@ -80,6 +89,9 @@ var spell_caster: SpellCaster = null
 var slots: SpellSlots = null
 ## Node for world effects (wave, trail). Without it no effects are drawn (tests).
 var effects: Node = null
+## Node for the effects of a natural 20 cast, on a layer over the grey world (T-011). Without it
+## they go to effects.
+var gold_effects: Node = null
 ## False — no casting (hero died).
 var active: bool = true
 
@@ -145,6 +157,16 @@ func is_rolling() -> bool:
 
 func die() -> CastDie:
 	return _die
+
+
+## Moves the cast die and natural 20 effects to a layer over the grey world (T-011). The die then
+## follows this caster (the hero) at die_height.
+func set_gold_layer(layer_node: Node2D) -> void:
+	gold_effects = layer_node
+	_die.reparent(layer_node, false)
+	_die.anchor = self
+	_die.anchor_offset = Vector2(0.0, -die_height)
+	_die.follow_anchor()
 
 
 ## Presses a button: checks level, slot and the roll in progress, spends a slot and casts.
@@ -296,7 +318,10 @@ func thunderwave(face: int, mode: DiceMode, center: Vector2) -> Array[Dictionary
 		result.append({"enemy": enemy, "save": save, "saved": saved, "amount": dealt, "synergy": extra})
 		if not enemy.is_dead() and distance > 0.0:
 			knock_back(enemy, center, distance)
-	_ring(center, radius * wave_start, radius, DAMAGE_COLORS.get(row["damage_type"], Color.WHITE), false, wave_seconds)
+	var gold: bool = doubles_dice(face)
+	var color: Color = natural_20_effect_color if gold else DAMAGE_COLORS.get(row["damage_type"], Color.WHITE)
+	_ring(center, radius * wave_start, radius, color, false, wave_seconds, gold)
+	thunderwave_released.emit(center, radius, gold)
 	return result
 
 
@@ -360,9 +385,12 @@ static func count_neighbours(enemy: Enemy, enemies: Array[Enemy], radius: float)
 func launch_fireball(face: int, mode: DiceMode, from: Vector2, to: Vector2) -> void:
 	var travel: float = float(Data.spells["fireball"]["params"].get("travel_s", 0.0))
 	var node: FireballShot = null
-	if effects != null:
+	var parent: Node = _effects_node(doubles_dice(face))
+	if parent != null:
 		node = FireballShot.new()
-		effects.add_child(node)
+		if doubles_dice(face):
+			node.color = natural_20_effect_color
+		parent.add_child(node)
 		node.global_position = from
 	_shots.append({"face": face, "mode": mode, "from": from, "to": to, "left": travel, "time": travel, "node": node})
 	if travel <= 0.0:
@@ -408,11 +436,12 @@ func fireball(face: int, mode: DiceMode, center: Vector2) -> Array[Dictionary]:
 		var dealt: int = damage_after_save(amount, saved)
 		result.append({"enemy": enemy, "save": save, "saved": saved, "amount": dealt})
 		enemy.take_damage(dealt, doubles_dice(face))
-	var color: Color = DAMAGE_COLORS.get(row["damage_type"], Color.WHITE)
-	_ring(center, radius * wave_start, radius, Color(color, blast_fill_alpha), true, blast_seconds)
-	_ring(center, radius * wave_start, radius, color, false, blast_seconds)
-	if doubles_dice(face):
-		_ring(center, radius, radius * natural_20_blast_scale, natural_20_blast_color, false, blast_seconds * 1.3)
+	var gold: bool = doubles_dice(face)
+	var color: Color = natural_20_effect_color if gold else DAMAGE_COLORS.get(row["damage_type"], Color.WHITE)
+	_ring(center, radius * wave_start, radius, Color(color, blast_fill_alpha), true, blast_seconds, gold)
+	_ring(center, radius * wave_start, radius, color, false, blast_seconds, gold)
+	if gold:
+		_ring(center, radius, radius * natural_20_blast_scale, natural_20_blast_color, false, blast_seconds * 1.3, true)
 	exploded.emit(center, radius, doubles_dice(face))
 	return result
 
@@ -453,10 +482,19 @@ func _start_roll(id: String) -> void:
 		var target: Enemy = fireball_target(hero.global_position)
 		_pending["point"] = target.global_position if target != null else hero.global_position
 	_die.start()
+	roll_started.emit(id)
 
 
-func _ring(center: Vector2, from: float, to: float, color: Color, filled: bool, seconds: float) -> void:
-	if effects == null:
+## Where an effect goes: a natural 20 one — to gold_effects when set (T-011), else effects.
+func _effects_node(gold: bool) -> Node:
+	if gold and gold_effects != null:
+		return gold_effects
+	return effects
+
+
+func _ring(center: Vector2, from: float, to: float, color: Color, filled: bool, seconds: float, gold: bool = false) -> void:
+	var parent: Node = _effects_node(gold)
+	if parent == null:
 		return
 	var ring: FadeRing = FadeRing.new()
 	ring.radius_from = from
@@ -464,5 +502,5 @@ func _ring(center: Vector2, from: float, to: float, color: Color, filled: bool, 
 	ring.color = color
 	ring.filled = filled
 	ring.duration = seconds
-	effects.add_child(ring)
+	parent.add_child(ring)
 	ring.global_position = center

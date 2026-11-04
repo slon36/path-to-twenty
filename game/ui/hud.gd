@@ -9,6 +9,8 @@ extends CanvasLayer
 ## T-009: DM Roll plaque at the top centre (DmRollBanner; the main scene binds it to the DmRoll).
 ## T-010: plaque «The Bone Warden rises!» (UI_BOSS_INCOMING) for boss_seconds, the boss health
 ## bar (BossBar) and the victory panel: run time, hero level, «Play again» (R / Enter as on death).
+## T-011: red screen edges for hurt_edges_seconds when the hero is hurt (HurtEdges, a vignette
+## shader); the dice mode notice has its own label only (it no longer writes into the elite plaque).
 
 signal play_again_pressed
 
@@ -21,6 +23,9 @@ signal play_again_pressed
 ## White flash of a natural 20: start alpha and fade time (prototype.md §8).
 @export var flash_alpha: float = 0.8
 @export var flash_seconds: float = 0.3
+## Red screen edges when the hero is hurt (T-011: «края экрана коротко краснеют»), стартовое.
+@export var hurt_edges_alpha: float = 0.7
+@export var hurt_edges_seconds: float = 0.25
 
 var _health: int = 0
 var _max_health: int = 0
@@ -29,6 +34,7 @@ var _level: int = 1
 var _dice_mode: ManualCaster.DiceMode = ManualCaster.DiceMode.UP_ONLY
 var _dice_mode_left: float = 0.0
 var _flash_left: float = 0.0
+var _hurt_edges_left: float = 0.0
 var _elite_left: float = 0.0
 var _boss_left: float = 0.0
 var _victory_seconds: float = 0.0
@@ -49,6 +55,7 @@ var _victory_level: int = 1
 @onready var cast_bar: CastBar = %CastBar
 @onready var _dice_mode_label: Label = %DiceModeLabel
 @onready var _flash: ColorRect = %Flash
+@onready var _hurt_edges: ColorRect = %HurtEdges
 @onready var _elite_label: Label = %EliteLabel
 @onready var dm_roll_banner: DmRollBanner = %DmRollBanner
 @onready var _boss_label: Label = %BossLabel
@@ -126,7 +133,6 @@ func show_dice_mode(mode: ManualCaster.DiceMode) -> void:
 	_dice_mode = mode
 	_dice_mode_left = dice_mode_seconds
 	_dice_mode_label.text = dice_mode_text()
-	_elite_label.text = tr("UI_ELITE_INCOMING")
 	_dice_mode_label.visible = true
 
 
@@ -190,7 +196,31 @@ func is_flashing() -> bool:
 	return _flash.visible
 
 
-## Ticks the notice and the flash (scaled time: the flash holds during the hit-stop).
+## Red screen edges: the hero was hurt (T-011).
+func hurt_edges() -> void:
+	_hurt_edges_left = hurt_edges_seconds
+	_set_hurt_edges_intensity(hurt_edges_alpha)
+	_hurt_edges.visible = true
+
+
+func is_hurt_edges_shown() -> bool:
+	return _hurt_edges.visible
+
+
+func hurt_edges_intensity() -> float:
+	return float((_hurt_edges.material as ShaderMaterial).get_shader_parameter(&"intensity"))
+
+
+func _set_hurt_edges_intensity(value: float) -> void:
+	(_hurt_edges.material as ShaderMaterial).set_shader_parameter(&"intensity", value)
+
+
+## Elite plaque text (tests: the dice mode notice must not touch it).
+func elite_text() -> String:
+	return _elite_label.text
+
+
+## Ticks the notices, the flash and the red edges (scaled time).
 func advance(delta: float) -> void:
 	if _dice_mode_left > 0.0:
 		_dice_mode_left -= delta
@@ -209,6 +239,11 @@ func advance(delta: float) -> void:
 		_flash.color.a = flash_alpha * clampf(_flash_left / flash_seconds, 0.0, 1.0)
 		if _flash_left <= 0.0:
 			_flash.visible = false
+	if _hurt_edges_left > 0.0:
+		_hurt_edges_left -= delta
+		_set_hurt_edges_intensity(hurt_edges_alpha * clampf(_hurt_edges_left / hurt_edges_seconds, 0.0, 1.0))
+		if _hurt_edges_left <= 0.0:
+			_hurt_edges.visible = false
 
 
 func hp_text() -> String:
