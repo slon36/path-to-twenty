@@ -13,6 +13,7 @@ func after_test() -> void:
 func _main() -> Node2D:
 	var main: Node2D = auto_free(MAIN_SCENE.instantiate()) as Node2D
 	add_child(main)
+	(main.get_node("Hud") as Hud).spell_choice_panel.choose(0)  # T-018: start choice of button 1
 	return main
 
 

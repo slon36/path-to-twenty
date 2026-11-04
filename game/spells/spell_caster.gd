@@ -174,6 +174,15 @@ func learn_manual(id: String) -> bool:
 	return true
 
 
+## Forgets a manual spell and its upgrades (T-018: another option was chosen for its button).
+func forget_manual(id: String) -> bool:
+	if not _manual.has(id):
+		return false
+	_manual.remove_at(_manual.find(id))
+	_upgrades.erase(id)
+	return true
+
+
 func knows_manual(id: String) -> bool:
 	return _manual.has(id)
 

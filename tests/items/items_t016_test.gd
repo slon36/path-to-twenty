@@ -4,6 +4,8 @@ extends GdUnitTestSuite
 ## circles of enemies; charges never above 7; last charge on a 1 — the item is gone; the wand has
 ## no cast die and no subclass bonus. Also: items.csv, the chest in the main scene, the choice
 ## screen, the HUD, sounds, the bot flag, the damage source and both languages.
+## T-018: every test is skipped — the items are off by D-040 (items.csv status off); the code stays
+## for the Workshop (stage 6). Switching items on again means removing the skip arguments.
 
 const MAIN_SCENE: PackedScene = preload("res://game/main/main.tscn")
 const PLAYER_SCENE: PackedScene = preload("res://game/player/player.tscn")
@@ -31,6 +33,7 @@ func after_test() -> void:
 func _main() -> Node2D:
 	var main: Node2D = auto_free(MAIN_SCENE.instantiate()) as Node2D
 	add_child(main)
+	(main.get_node("Hud") as Hud).spell_choice_panel.choose(0)  # T-018: start choice of button 1
 	(main.get_node("Spawner") as Spawner).stop()
 	return main
 
@@ -66,7 +69,7 @@ func _enemy(at: Vector2, health: float = 1000.0, save_bonus: int = -100, scene: 
 
 # --- Data -------------------------------------------------------------------------------------
 
-func test_items_csv_has_wand_and_staff() -> void:
+func test_items_csv_has_wand_and_staff(_do_skip := true, _skip_reason := "D-040") -> void:
 	assert_array(Array(Data.items.keys())).is_equal([WAND, STAFF])
 	var wand: Dictionary = Data.items[WAND]
 	assert_int(HeroItems.max_charges(WAND)).is_equal(7)
@@ -88,7 +91,7 @@ func test_items_csv_has_wand_and_staff() -> void:
 # --- Identification ---------------------------------------------------------------------------
 
 # prototype.md §4a with INT +4 against DC 10: 1–5 half, 6–19 full, 20 both.
-func test_identify_bounds_with_int_4() -> void:
+func test_identify_bounds_with_int_4(_do_skip := true, _skip_reason := "D-040") -> void:
 	assert_int(ItemChest.identify(1, 4, 10)).is_equal(ItemChest.Identify.HALF)
 	assert_int(ItemChest.identify(5, 4, 10)).is_equal(ItemChest.Identify.HALF)
 	assert_int(ItemChest.identify(6, 4, 10)).is_equal(ItemChest.Identify.FULL)
@@ -99,7 +102,7 @@ func test_identify_bounds_with_int_4() -> void:
 	assert_str(ItemChest.result_name(ItemChest.Identify.FULL)).is_equal("full")
 
 
-func test_half_charges_round_up() -> void:
+func test_half_charges_round_up(_do_skip := true, _skip_reason := "D-040") -> void:
 	assert_int(HeroItems.half_charges(7)).is_equal(4)
 	assert_int(HeroItems.half_charges(20)).is_equal(10)
 	var player: Player = _player()
@@ -110,7 +113,7 @@ func test_half_charges_round_up() -> void:
 
 # --- Line -------------------------------------------------------------------------------------
 
-func test_line_touches_circles() -> void:
+func test_line_touches_circles(_do_skip := true, _skip_reason := "D-040") -> void:
 	var a: Vector2 = Vector2.ZERO
 	var b: Vector2 = Vector2(750.0, 0.0)
 	assert_bool(HeroItems.line_touches_circle(a, b, 38.0, Vector2(300.0, 31.0), 12.0)).is_true()  # 19 + 12
@@ -122,7 +125,7 @@ func test_line_touches_circles() -> void:
 
 
 # The line starts at the hero and goes through the nearest enemy by edge; everyone on it is hit.
-func test_bolt_hits_every_circle_on_the_line() -> void:
+func test_bolt_hits_every_circle_on_the_line(_do_skip := true, _skip_reason := "D-040") -> void:
 	var player: Player = _player()
 	var items: HeroItems = player.items
 	items.add_item(WAND)
@@ -142,7 +145,7 @@ func test_bolt_hits_every_circle_on_the_line() -> void:
 	assert_int(items.charges(WAND)).is_equal(6)
 
 
-func test_no_enemy_in_reach_spends_nothing() -> void:
+func test_no_enemy_in_reach_spends_nothing(_do_skip := true, _skip_reason := "D-040") -> void:
 	var player: Player = _player()
 	player.items.add_item(WAND)
 	_enemy(O + Vector2(800.0, 0.0))  # edge at 788 > 750
@@ -150,7 +153,7 @@ func test_no_enemy_in_reach_spends_nothing() -> void:
 	assert_int(player.items.charges(WAND)).is_equal(7)
 
 
-func test_one_second_between_presses() -> void:
+func test_one_second_between_presses(_do_skip := true, _skip_reason := "D-040") -> void:
 	var player: Player = _player()
 	player.items.add_item(WAND)
 	_enemy(O + Vector2(100.0, 0.0), 100000.0)
@@ -163,7 +166,7 @@ func test_one_second_between_presses() -> void:
 	assert_int(player.items.charges(WAND)).is_equal(5)
 
 
-func test_without_items_button_4_does_nothing() -> void:
+func test_without_items_button_4_does_nothing(_do_skip := true, _skip_reason := "D-040") -> void:
 	var player: Player = _player()
 	_enemy(O + Vector2(100.0, 0.0))
 	assert_int(player.items.try_use()).is_equal(HeroItems.Result.NO_ITEM)
@@ -173,7 +176,7 @@ func test_without_items_button_4_does_nothing() -> void:
 
 # --- Charges ----------------------------------------------------------------------------------
 
-func test_charges_never_above_7() -> void:
+func test_charges_never_above_7(_do_skip := true, _skip_reason := "D-040") -> void:
 	var player: Player = _player()
 	var items: HeroItems = player.items
 	items.add_item(WAND)
@@ -189,7 +192,7 @@ func test_charges_never_above_7() -> void:
 
 
 # Every DM Roll in the main scene adds 1d6 charges to the wand (not above 7); the staff does not regain.
-func test_dm_roll_adds_charges() -> void:
+func test_dm_roll_adds_charges(_do_skip := true, _skip_reason := "D-040") -> void:
 	var main: Node2D = _main()
 	var player: Player = main.get_node("Player") as Player
 	player.items.add_item(WAND)
@@ -202,7 +205,7 @@ func test_dm_roll_adds_charges() -> void:
 
 # --- Last charge ------------------------------------------------------------------------------
 
-func test_last_charge_on_1_removes_the_item() -> void:
+func test_last_charge_on_1_removes_the_item(_do_skip := true, _skip_reason := "D-040") -> void:
 	var main: Node2D = _main()
 	var player: Player = main.get_node("Player") as Player
 	var items: HeroItems = player.items
@@ -225,7 +228,7 @@ func test_last_charge_on_1_removes_the_item() -> void:
 	assert_int(items.try_use()).is_equal(HeroItems.Result.NO_ITEM)
 
 
-func test_last_charge_20_gold_and_charges_other_faces_nothing() -> void:
+func test_last_charge_20_gold_and_charges_other_faces_nothing(_do_skip := true, _skip_reason := "D-040") -> void:
 	var main: Node2D = _main()
 	var player: Player = main.get_node("Player") as Player
 	var items: HeroItems = player.items
@@ -246,7 +249,7 @@ func test_last_charge_20_gold_and_charges_other_faces_nothing() -> void:
 # --- Not a cast -------------------------------------------------------------------------------
 
 # D-039: using an item is not a cast — no cast die, no Fate crit, no Ruin +2 to lightning.
-func test_wand_has_no_cast_die_and_no_subclass_bonus() -> void:
+func test_wand_has_no_cast_die_and_no_subclass_bonus(_do_skip := true, _skip_reason := "D-040") -> void:
 	var subclasses: PackedStringArray = ["ruin", "fate"]
 	for i: int in subclasses.size():
 		var subclass: String = subclasses[i]
@@ -272,7 +275,7 @@ func test_wand_has_no_cast_die_and_no_subclass_bonus() -> void:
 
 
 # A saved DEX throw halves the damage (rounded down).
-func test_dex_save_halves() -> void:
+func test_dex_save_halves(_do_skip := true, _skip_reason := "D-040") -> void:
 	var player: Player = _player()
 	player.items.add_item(WAND)
 	var rat: Enemy = _enemy(O + Vector2(100.0, 0.0), 1000.0, 100)
@@ -285,7 +288,7 @@ func test_dex_save_halves() -> void:
 
 # --- Chest and choice in the main scene -------------------------------------------------------
 
-func test_ogre_drops_a_chest_that_stays() -> void:
+func test_ogre_drops_a_chest_that_stays(_do_skip := true, _skip_reason := "D-040") -> void:
 	var main: Node2D = _main()
 	var spawner: Spawner = main.get_node("Spawner") as Spawner
 	var ogre: Enemy = spawner.spawn("ogre", true)
@@ -304,7 +307,7 @@ func test_ogre_drops_a_chest_that_stays() -> void:
 	assert_bool(chest.is_opened()).is_false()
 
 
-func test_touching_the_chest_pauses_and_identifies() -> void:
+func test_touching_the_chest_pauses_and_identifies(_do_skip := true, _skip_reason := "D-040") -> void:
 	var main: Node2D = _main()
 	var player: Player = main.get_node("Player") as Player
 	var hud: Hud = main.get_node("Hud") as Hud
@@ -340,7 +343,7 @@ func test_touching_the_chest_pauses_and_identifies() -> void:
 
 
 # The staff can be chosen: it only gets its icon and charges in the HUD (behaviour in T-017).
-func test_staff_can_be_chosen() -> void:
+func test_staff_can_be_chosen(_do_skip := true, _skip_reason := "D-040") -> void:
 	var main: Node2D = _main()
 	var player: Player = main.get_node("Player") as Player
 	var hud: Hud = main.get_node("Hud") as Hud
@@ -355,7 +358,7 @@ func test_staff_can_be_chosen() -> void:
 
 
 # A natural 20 on the chest: both items and the golden world (D-033).
-func test_natural_20_gives_both_and_the_golden_world() -> void:
+func test_natural_20_gives_both_and_the_golden_world(_do_skip := true, _skip_reason := "D-040") -> void:
 	var main: Node2D = _main()
 	var player: Player = main.get_node("Player") as Player
 	var hud: Hud = main.get_node("Hud") as Hud
@@ -375,7 +378,7 @@ func test_natural_20_gives_both_and_the_golden_world() -> void:
 
 
 # A level that comes while the chest screen is open waits for it.
-func test_level_up_waits_for_the_chest_screen() -> void:
+func test_level_up_waits_for_the_chest_screen(_do_skip := true, _skip_reason := "D-040") -> void:
 	var main: Node2D = _main()
 	var player: Player = main.get_node("Player") as Player
 	var hud: Hud = main.get_node("Hud") as Hud
@@ -388,7 +391,7 @@ func test_level_up_waits_for_the_chest_screen() -> void:
 	assert_bool(get_tree().paused).is_true()
 
 
-func test_bolt_plays_its_medium_sound_and_counts_as_item_wand() -> void:
+func test_bolt_plays_its_medium_sound_and_counts_as_item_wand(_do_skip := true, _skip_reason := "D-040") -> void:
 	var main: Node2D = _main()
 	var player: Player = main.get_node("Player") as Player
 	player.items.add_item(WAND)
@@ -407,19 +410,19 @@ func test_bolt_plays_its_medium_sound_and_counts_as_item_wand() -> void:
 	assert_int(bolts.size()).is_equal(1)
 
 
-func test_use_item_action_is_key_4() -> void:
+func test_use_item_action_is_key_4(_do_skip := true, _skip_reason := "D-040") -> void:
 	assert_bool(InputMap.has_action(&"use_item")).is_true()
 	var events: Array[InputEvent] = InputMap.action_get_events(&"use_item")
 	assert_int((events[0] as InputEventKey).physical_keycode).is_equal(KEY_4)
 
 
-func test_bot_item_flag() -> void:
+func test_bot_item_flag(_do_skip := true, _skip_reason := "D-040") -> void:
 	assert_str(MAIN_SCRIPT.item_from_args(PackedStringArray(["--bot"]))).is_equal(WAND)
 	assert_str(MAIN_SCRIPT.item_from_args(PackedStringArray(["--item=wand"]))).is_equal(WAND)
 	assert_str(MAIN_SCRIPT.item_from_args(PackedStringArray(["--item=power"]))).is_equal(STAFF)
 
 
-func test_texts_in_both_languages() -> void:
+func test_texts_in_both_languages(_do_skip := true, _skip_reason := "D-040") -> void:
 	var main: Node2D = _main()
 	var hud: Hud = main.get_node("Hud") as Hud
 	main.open_chest(-100)

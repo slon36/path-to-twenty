@@ -12,6 +12,9 @@ extends Node2D
 ## wand crumbles to ash (sound); a natural 20: golden world (D-033) and +1d6+1 charges;
 ## otherwise nothing (the wand waits for the next DM Roll).
 ## Staff of Power: in this task only data and its HUD icon; its behaviour comes in T-017.
+## T-018 (D-040): items are switched off — every row of items.csv has status STATUS_OFF; then
+## button 4 does nothing (the key is not taken), the ogre drops no chest and the HUD has no item
+## column. The code stays for the Workshop (stage 6): a row with another status turns it back on.
 
 ## The held items or their charges changed (HUD).
 signal items_changed
@@ -38,6 +41,8 @@ const STAFF: String = "staff_of_power"
 const USE_ACTION: StringName = &"use_item"
 ## Damage source of the wand for the bot stats (T-016, DamageStats).
 const WAND_SOURCE: String = "item_wand"
+## Status of an item row that is switched off (T-018, D-040).
+const STATUS_OFF: String = "off"
 ## Regain rule in items.csv: «NdM@dm_roll» — dice added on every DM Roll.
 const REGAIN_ON_DM_ROLL: String = "@dm_roll"
 
@@ -80,6 +85,8 @@ func _physics_process(delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if not enabled():
+		return  # T-018: items are off, key 4 is free
 	if event.is_action_pressed(USE_ACTION):
 		get_viewport().set_input_as_handled()
 		try_use()
@@ -103,6 +110,14 @@ func die() -> CastDie:
 
 
 # --- Data -------------------------------------------------------------------------------------
+
+## True when any item of items.csv is not switched off (T-018: all are off — D-040).
+static func enabled() -> bool:
+	for id: String in Data.items:
+		if str(Data.items[id].get("status", "")) != STATUS_OFF:
+			return true
+	return false
+
 
 static func row(id: String) -> Dictionary:
 	return Data.items.get(id, {})
@@ -272,8 +287,13 @@ static func line_touches_circle(a: Vector2, b: Vector2, width: float, center: Ve
 
 ## Living enemies whose circle touches the line from a to b of `width`.
 func enemies_on_line(a: Vector2, b: Vector2, width: float) -> Array[Enemy]:
+	return enemies_on_line_in(get_tree(), a, b, width)
+
+
+## The same for any tree (T-018: the spell Lightning Bolt uses the wand line).
+static func enemies_on_line_in(tree: SceneTree, a: Vector2, b: Vector2, width: float) -> Array[Enemy]:
 	var result: Array[Enemy] = []
-	for node: Node in get_tree().get_nodes_in_group(Enemy.GROUP):
+	for node: Node in tree.get_nodes_in_group(Enemy.GROUP):
 		var enemy: Enemy = node as Enemy
 		if enemy == null or enemy.is_dead() or not enemy.is_inside_tree():
 			continue

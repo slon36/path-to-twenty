@@ -7,6 +7,8 @@ extends HBoxContainer
 ## A failed cast blinks the button red. Texts — translation keys; digits are not words.
 ## T-013: a slot given back by a Fate crit flashes the pips of its circle (and is full again).
 ## T-016: the magic items (ItemBar: icon, «4 · name», charges as dots) are the last column.
+## T-018: a button shows the spell chosen for it (ManualCaster.spell_of); the item column is hidden
+## while the items are off (D-040).
 
 @export var column_width: float = 260.0
 @export var name_font_size: int = 28
@@ -33,6 +35,7 @@ func _ready() -> void:
 		_build_column(i)
 	item_bar = ItemBar.new()
 	add_child(item_bar)
+	item_bar.visible = false
 	visible = false
 
 
@@ -85,7 +88,7 @@ func refresh() -> void:
 		_slot_pips[i].set_slots(current, maximum)
 		_recharge_bars[i].value = _caster.slots.recharge_progress(circle)
 		_recharge_bars[i].modulate.a = 1.0 if current < maximum else 0.0
-		_name_labels[i].text = "%d · %s" % [i + 1, tr("SPELL_%s_NAME" % ManualCaster.BUTTON_SPELLS[i].to_upper())]
+		_name_labels[i].text = "%d · %s" % [i + 1, tr("SPELL_%s_NAME" % _caster.spell_of(i).to_upper())]
 		var status: String = ""
 		var dimmed: bool = false
 		if not _caster.is_unlocked(i):

@@ -1,5 +1,6 @@
 extends Node2D
-## Entry point: hero in the center, camera follows, grid background (T-001).
+## Entry point: hero in the center, camera follows, grid background (T-001; T-018: Ground — tile
+## pattern and landmarks from the run seed, D-040 A3).
 ## Run (T-003): new Dice seed, spawner, hero health in the HUD, game over and «Play again».
 ## Auto spells (T-004): projectiles go to Attacks, damage numbers to Effects; F4 learns the next spell.
 ## toggle_language switches en/ru.
@@ -52,6 +53,11 @@ extends Node2D
 ## HeroItems use the item on 4; every DM Roll adds wand charges. Bot: takes the chest at once,
 ## `--item=wand|power` picks the item (default wand), presses 4 when bot_bolt_min_hits enemies are
 ## on the line. Log: «BOT chest roll …», «BOT item …»; the wand damage is the source item_wand.
+## T-018 (D-040, prototype.md §4b): items are off (items.csv status off: no chest, no key 4).
+## The spell of a button is chosen when it opens (Hud.spell_choice_panel, the game paused): button 1
+## at the start of the run (Thunderwave / Burning Hands), button 3 on level 5 (Fireball / Lightning
+## Bolt) — after the subclass, before the cards of the level. Bot: `--key1=thunderwave|burning_hands`,
+## `--key3=fireball|lightning_bolt` (default — the first option); log «BOT spell choice key K id at T s».
 
 const LOCALES: PackedStringArray = ["en", "ru"]
 const DAMAGE_NUMBER_SCRIPT: GDScript = preload("res://game/spells/damage_number.gd")
@@ -117,6 +123,10 @@ var auto_cast: bool = false
 var bot_subclass: String = "ruin"
 ## Item the bot takes from the chest (T-016: --item=wand|power, default wand).
 var bot_item: String = HeroItems.WAND
+## Spells the bot takes on buttons 1 and 3 (T-018: --key1=…, --key3=…; default — the first option).
+var bot_spells: Dictionary[int, String] = {0: ManualCaster.BUTTON_SPELLS[0], 2: ManualCaster.BUTTON_SPELLS[2]}
+## The level waiting for a spell choice before its cards; empty when none (T-018).
+var _spell_entry: Dictionary = {}
 ## Result of the chest being identified now (T-016).
 var _chest_result: ItemChest.Identify = ItemChest.Identify.FULL
 ## Chests touched while another choice was on screen: their DCs, opened after it (T-016).
@@ -144,7 +154,7 @@ var feel: FeelDirector = null
 ## Damage numbers alive, oldest first (T-015: the cap).
 var _damage_numbers: Array[DamageNumber] = []
 
-@onready var _grid: Node2D = $Grid
+@onready var _ground: Ground = $Ground
 @onready var _player: Player = $Player
 @onready var _spawner: Spawner = $Spawner
 @onready var _dm_roll: DmRoll = $DmRoll
@@ -170,11 +180,14 @@ func _ready() -> void:
 	bot_subclass = subclass_from_args(args)
 	auto_cast = bot_mode and args.has("--auto-cast")
 	bot_item = item_from_args(args)
+	for button: int in bot_spells:
+		bot_spells[button] = spell_from_args(args, button)
 	_player.immortal = immortal
 	run_seed = seed_from_args(args, new_run_seed())
 	Dice.set_seed(run_seed)
 	_player.global_position = Vector2.ZERO
-	_grid.set_center(_player.global_position)
+	_ground.set_run_seed(run_seed)
+	_ground.set_center(_player.global_position)
 	_spawner.target = _player
 	_spawner.attacks_parent = _enemy_attacks
 	_spawner.enemy_spawned.connect(_on_enemy_spawned)
@@ -186,6 +199,7 @@ func _ready() -> void:
 	_player.leveled_up.connect(_on_player_leveled_up)
 	_hud.level_up_panel.card_chosen.connect(_on_card_chosen)
 	_hud.subclass_panel.subclass_chosen.connect(_on_subclass_chosen)
+	_hud.spell_choice_panel.spell_chosen.connect(_on_spell_chosen)
 	_player.subclass_chosen.connect(_hud.set_subclass)
 	_player.reset_health()
 	_hud.set_experience(0, _player.level, 0.0)
@@ -197,6 +211,8 @@ func _ready() -> void:
 	_player.manual_caster.roll_started.connect(_on_roll_started)
 	_player.manual_caster.thunderwave_released.connect(_on_thunderwave_released)
 	_player.manual_caster.teleported.connect(_on_teleported)
+	_player.manual_caster.burning_hands_released.connect(_on_burning_hands_released)
+	_player.manual_caster.lightning_bolt_released.connect(_on_lightning_bolt_released)
 	_player.hurt.connect(_on_player_hurt)
 	_hud.cast_bar.bind(_player.manual_caster)
 	var items: HeroItems = _player.items
@@ -219,20 +235,21 @@ func _ready() -> void:
 		_spawner.skip_to(start_at)
 	_started_at = _spawner.run_time
 	if bot_mode:
-		print("BOT start seed=%d immortal=%s collect_all=%s subclass=%s auto_cast=%s item=%s" % [
-			run_seed, str(immortal), str(collect_all), bot_subclass, str(auto_cast), bot_item,
+		print("BOT start seed=%d immortal=%s collect_all=%s subclass=%s auto_cast=%s key1=%s key3=%s" % [
+			run_seed, str(immortal), str(collect_all), bot_subclass, str(auto_cast), bot_spells[0], bot_spells[2],
 		])
+	open_start_choice()
 
 
 func _process(_delta: float) -> void:
-	_grid.set_center(_player.global_position)
+	_ground.set_center(_player.global_position)
 	_hud.set_time(_spawner.run_time)
 
 
 func _physics_process(_delta: float) -> void:
 	if auto_cast and not get_tree().paused and not is_run_over():
 		bot_auto_cast()
-	if bot_mode and not get_tree().paused and not is_run_over():
+	if bot_mode and HeroItems.enabled() and not get_tree().paused and not is_run_over():
 		bot_use_item()
 
 
@@ -269,23 +286,52 @@ static func seed_from_args(args: PackedStringArray, fallback: int) -> int:
 
 ## Bot --auto-cast (T-013): Thunderwave (button 1) when an enemy touches its circle, Fireball
 ## (button 3) when it has a target; only with a ready slot. Returns the buttons cast this frame.
+## T-018: Burning Hands when an enemy touches its cone (standing — towards the nearest enemy),
+## Lightning Bolt when it has a target (the nearest enemy within the line length).
 func bot_auto_cast() -> Array[int]:
 	var caster: ManualCaster = _player.manual_caster
 	var cast: Array[int] = []
 	for button: int in [0, 2]:
-		var id: String = ManualCaster.BUTTON_SPELLS[button]
 		if not caster.is_unlocked(button) or caster.is_rolling():
 			continue
 		if caster.slots.current(ManualCaster.circle_of(button)) < 1:
 			continue
-		if id == "thunderwave" and caster.enemies_in_radius(
-				_player.global_position, _player.spell_caster.radius_for(id)).is_empty():
-			continue
-		if id == "fireball" and caster.fireball_target(_player.global_position) == null:
+		if not bot_has_target(caster.spell_of(button)):
 			continue
 		if caster.try_cast(button) == ManualCaster.Result.CAST:
 			cast.append(button)
 	return cast
+
+
+## True when a manual damage spell would hit something now (bot --auto-cast).
+func bot_has_target(id: String) -> bool:
+	var caster: ManualCaster = _player.manual_caster
+	var at: Vector2 = _player.global_position
+	match id:
+		"thunderwave":
+			return not caster.enemies_in_radius(at, _player.spell_caster.radius_for(id)).is_empty()
+		"burning_hands":
+			return not caster.enemies_in_cone(at, caster.cone_direction(), _player.spell_caster.radius_for(id),
+				ManualCaster.cone_half_angle(id)).is_empty()
+		"fireball":
+			return caster.fireball_target(at) != null
+		"lightning_bolt":
+			return caster.bolt_target(at) != null
+	return false
+
+
+## --key1=ID / --key3=ID from the user arguments (T-018, bot): an option of that button
+## (button 0 or 2), otherwise its first option.
+static func spell_from_args(args: PackedStringArray, button: int) -> String:
+	var options: PackedStringArray = ManualCaster.options(button)
+	var prefix: String = "--key%d=" % (button + 1)
+	for arg: String in args:
+		if arg.begins_with(prefix):
+			var id: String = arg.trim_prefix(prefix)
+			if options.has(id):
+				return id
+			push_warning("Main: unknown %s'%s', using %s" % [prefix, id, options[0]])
+	return options[0]
 
 
 ## Bot (T-016): presses 4 when the wand line has bot_bolt_min_hits enemies or more and the wand
@@ -418,6 +464,17 @@ func _on_thunderwave_released(_center: Vector2, _radius: float, natural_20: bool
 
 func _on_teleported(_from: Vector2, _to: Vector2) -> void:
 	play_sound(&"teleport")
+
+
+## T-018: medium sounds (not louder than Fireball); a natural 20 has only its own sound.
+func _on_burning_hands_released(_origin: Vector2, _direction: Vector2, natural_20: bool) -> void:
+	if not natural_20:
+		play_sound(&"burning_hands")
+
+
+func _on_lightning_bolt_released(_from: Vector2, _to: Vector2, natural_20: bool) -> void:
+	if not natural_20:
+		play_sound(&"lightning_bolt")
 
 
 ## The hero's health is already lower here (Player.take_damage emits hurt after the change).
@@ -569,7 +626,12 @@ func spawn_death_burst(at: Vector2, color: Color, enemy_radius: float) -> DeathB
 
 
 func is_choosing_level() -> bool:
-	return _hud.level_up_panel.is_open() or _hud.subclass_panel.is_open() or _hud.item_panel.is_open()
+	return _hud.level_up_panel.is_open() or _hud.subclass_panel.is_open() or _hud.item_panel.is_open() \
+		or _hud.spell_choice_panel.is_open()
+
+
+func is_choosing_spell() -> bool:
+	return _hud.spell_choice_panel.is_open()
 
 
 func is_choosing_item() -> bool:
@@ -593,6 +655,12 @@ func _show_next_level() -> void:
 		if next["level"] == Player.SUBCLASS_LEVEL and _player.needs_subclass():
 			_open_subclass_choice(next)
 			return
+		var button: int = _player.manual_caster.next_choice_button()
+		if button >= 0:
+			_open_spell_choice(next, button)
+			return
+		if not next.get("cards", true):
+			continue  # the start of the run: a spell choice without level cards (T-018)
 		_cards = LevelUpChoices.roll(_player.spell_caster, next["level"])
 		if _cards.is_empty():
 			continue
@@ -629,6 +697,43 @@ func _on_subclass_chosen(id: String) -> void:
 		(entry["rewards"] as Array).push_front(reward)
 	if bot_mode:
 		print("BOT subclass %s at %.1f s" % [id, _spawner.run_time])
+	_pending_levels.push_front(entry)
+	_show_next_level()
+
+
+## Start of the run (T-018): the choice of button 1 before the game goes on. Returns true when
+## a choice opened.
+func open_start_choice() -> bool:
+	if _player.manual_caster.next_choice_button() < 0:
+		return false
+	var rewards: Array[Dictionary] = []
+	_pending_levels.push_front({"level": _player.level, "rewards": rewards, "cards": false})
+	_show_next_level()
+	return true
+
+
+## Spell choice of a button (T-018): pauses the game; the cards of the level come after it.
+func _open_spell_choice(entry: Dictionary, button: int) -> void:
+	_spell_entry = entry
+	_cards = []
+	get_tree().paused = true
+	_hud.spell_choice_panel.open(entry["level"], button, ManualCaster.options(button))
+	if bot_mode:
+		var index: int = maxi(ManualCaster.options(button).find(bot_spells.get(button, "")), 0)
+		_hud.spell_choice_panel.choose.call_deferred(index)
+
+
+func _on_spell_chosen(button: int, id: String) -> void:
+	_player.manual_caster.choose_spell(button, id)
+	var entry: Dictionary = _spell_entry
+	_spell_entry = {}
+	if bot_mode:
+		print("BOT spell choice key %d %s at %.1f s" % [button + 1, id, _spawner.run_time])
+	if entry.is_empty():
+		return
+	(entry["rewards"] as Array).append({
+		"key": "UI_REWARD_SPELL", "args": ["SPELL_%s_NAME" % id.to_upper()], "tr_args": true,
+	})
 	_pending_levels.push_front(entry)
 	_show_next_level()
 
@@ -673,6 +778,8 @@ func _on_dm_rolled(face: int, event_id: String) -> void:
 ## Drops the ogre chest at a point (added deferred: enemies die inside physics callbacks).
 ## The bot takes it at once (it stands still). Returns it (for tests).
 func drop_chest(at: Vector2) -> ItemChest:
+	if not HeroItems.enabled():
+		return null  # T-018 (D-040): items are off, the ogre leaves no chest
 	var chest: ItemChest = ItemChest.new()
 	chest.target = _player
 	chest.position = at

@@ -33,6 +33,7 @@ func test_rises_fades_and_disappears_in_0_6_seconds() -> void:
 func test_main_shows_number_when_spawned_enemy_is_hit() -> void:
 	var main: Node2D = auto_free(MAIN_SCENE.instantiate()) as Node2D
 	add_child(main)
+	(main.get_node("Hud") as Hud).spell_choice_panel.choose(0)  # T-018: start choice of button 1
 	var spawner: Spawner = main.get_node("Spawner") as Spawner
 	var effects: Node2D = main.get_node("Effects") as Node2D
 	var rat: Enemy = spawner.spawn("giant_rat")

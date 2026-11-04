@@ -87,6 +87,7 @@ func test_enemy_reads_xp_of_its_role() -> void:
 func test_dead_rat_drops_a_crystal_in_main() -> void:
 	var main: Node2D = auto_free(MAIN_SCENE.instantiate()) as Node2D
 	add_child(main)
+	(main.get_node("Hud") as Hud).spell_choice_panel.choose(0)  # T-018: start choice of button 1
 	var spawner: Spawner = main.get_node("Spawner") as Spawner
 	var pickups: Node2D = main.get_node("Pickups") as Node2D
 	var rat: Enemy = spawner.spawn("giant_rat")

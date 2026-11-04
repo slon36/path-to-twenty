@@ -29,6 +29,14 @@ extends Node2D
 ## T-015: the hero's effects are more transparent than enemy warnings (player_effect_alpha; the gold
 ## natural 20 effects stay as they are, D-033); the Fireball blast reaches full size in
 ## blast_grow_seconds and stays whole for blast_whole_seconds before it fades.
+## T-018 (D-040, prototype.md §4b, «Книга заклинаний»): the spell of a button is chosen when the
+## button opens — button 1 (level 1): Thunderwave / Burning Hands, button 3 (level 5): Fireball /
+## Lightning Bolt; button 2 has one option for now (Misty Step). button_spells holds the spells
+## of this hero; until a choice is made a button keeps its first option (BUTTON_SPELLS).
+## Burning Hands (SRD 5.2.1): a 15 ft cone (cone length radius_px) in the moving direction
+## (standing — towards the nearest enemy), DEX save, half on success. Lightning Bolt (SRD 5.2.1):
+## a line line_length_px × line_width_px from the hero through the nearest enemy by edge (the line
+## of the T-016 wand, HeroItems), DEX save, half. Both are casts: cast die, Fate crit, Ruin +2.
 
 signal spell_cast(spell_id: String)
 ## A cast did not happen: button 0..2 and the reason (Result).
@@ -46,17 +54,31 @@ signal dice_mode_changed(mode: DiceMode)
 signal exploded(center: Vector2, radius: float, natural_20: bool)
 ## Misty Step moved the hero (T-012: its sound).
 signal teleported(from: Vector2, to: Vector2)
+## Burning Hands went off from origin towards direction (T-018: its sound).
+signal burning_hands_released(origin: Vector2, direction: Vector2, natural_20: bool)
+## Lightning Bolt went off along the line from → to (T-018: its sound).
+signal lightning_bolt_released(from: Vector2, to: Vector2, natural_20: bool)
+## The spell of a button was chosen (T-018).
+signal spell_chosen(button: int, spell_id: String)
 ## A Fate crit on a face below 20 (T-013): purple, no slow motion.
 signal fate_crit(face: int)
 ## A crit gave back the slot of its circle (T-013, Fate).
 signal slot_refunded(circle: int)
 
-## NO_TARGET — Fireball with no enemy in range (T-007): nothing spent.
+## NO_TARGET — Fireball / Lightning Bolt with no enemy in range (T-007, T-018): nothing spent.
 enum Result { CAST, INACTIVE, LOCKED, NO_TARGET, NO_SLOT, BUSY }
 enum DiceMode { UP_ONLY, BOTH_WAYS }
 
-## Spell of each button (prototype.md §4: manual 6–8).
+## Spell of each button before any choice — the first option (prototype.md §4: manual 6–8).
 const BUTTON_SPELLS: PackedStringArray = ["thunderwave", "misty_step", "fireball"]
+## Options of each button when it opens (T-018, D-040, prototype.md §4b); one option — no choice.
+const BUTTON_OPTIONS: Array = [
+	["thunderwave", "burning_hands"], ["misty_step"], ["fireball", "lightning_bolt"],
+]
+## Slot circle of each button (prototype.md §5: 1 / 2 / 3; every option has its button's circle).
+const BUTTON_CIRCLES: PackedInt32Array = [1, 2, 3]
+## Spells that roll the cast die (damage) and their effect.
+const ROLLED_SPELLS: PackedStringArray = ["thunderwave", "fireball", "burning_hands", "lightning_bolt"]
 const BUTTON_ACTIONS: Array[StringName] = [&"cast_1", &"cast_2", &"cast_3"]
 ## Translation key of each dice mode name.
 const DICE_MODE_KEYS: Dictionary[int, String] = {
@@ -70,6 +92,7 @@ const SYNERGY_SOURCE: String = "synergy"
 const DAMAGE_COLORS: Dictionary[String, Color] = {
 	"thunder": Color(0.7, 0.8, 1.0, 0.9),
 	"fire": Color(1.0, 0.55, 0.15, 0.9),
+	"lightning": Color(0.75, 0.9, 1.0, 0.9),
 }
 
 ## Cast die mode of this session (prototype.md §5: «only up» by default); survives «play again».
@@ -109,6 +132,13 @@ static var dice_mode: DiceMode = DiceMode.UP_ONLY
 @export var fate_wave_seconds: float = 0.25
 ## The purple wave grows from the hero's edge to this radius, px.
 @export var fate_wave_radius: float = 90.0
+## Burning Hands cone look (T-018): fill and edge colours come from DAMAGE_COLORS; time, opacity.
+@export var cone_seconds: float = 0.35
+@export var cone_fill_alpha: float = 0.45
+## Lightning Bolt look (T-018, the line of the T-016 wand): band, core, fade time.
+@export var bolt_color: Color = Color(0.6, 0.8, 1.0, 0.45)
+@export var bolt_core_color: Color = Color(1.0, 1.0, 0.85, 0.95)
+@export var bolt_seconds: float = 0.3
 
 ## Hero, damage numbers source and slots — set by Player.setup through setup().
 var hero: Player = null
@@ -125,6 +155,11 @@ var active: bool = true
 var crit_from_face: int = 20
 ## A crit of a cast gives its slot back (subclass Fate — crit_refunds_slot, T-013).
 var crit_refunds_slot: bool = false
+## Spell of each button for this hero (T-018: the choice when the button opens).
+var button_spells: PackedStringArray = BUTTON_SPELLS.duplicate()
+
+## Buttons whose spell was chosen (T-018).
+var _chosen: Array[bool] = [false, false, false]
 
 ## Roll in progress: {"spell_id", "face", "mode", "left"}; empty when none.
 var _pending: Dictionary = {}
@@ -163,14 +198,58 @@ func setup(owner_hero: Player, caster: SpellCaster, hero_slots: SpellSlots) -> v
 ## by the level-up card «+1 damage die» (T-006 step 9).
 func set_hero_level(level: int) -> void:
 	slots.set_hero_level(level)
-	for i: int in BUTTON_SPELLS.size():
-		var id: String = BUTTON_SPELLS[i]
+	for i: int in button_spells.size():
+		var id: String = button_spells[i]
 		if is_unlocked(i) and spell_caster.base_damage(id) != null:
 			spell_caster.learn_manual(id)
 
 
 static func circle_of(button: int) -> int:
-	return int(Data.spells[BUTTON_SPELLS[button]]["circle"])
+	return BUTTON_CIRCLES[button]
+
+
+## Spell on a button now (T-018).
+func spell_of(button: int) -> String:
+	return button_spells[button]
+
+
+## Options of a button (T-018); one option means no choice.
+static func options(button: int) -> PackedStringArray:
+	return PackedStringArray(BUTTON_OPTIONS[button])
+
+
+## True when a button is open, has more than one option and its spell is not chosen yet (T-018).
+func needs_choice(button: int) -> bool:
+	return is_unlocked(button) and options(button).size() > 1 and not _chosen[button]
+
+
+## First button waiting for its choice, or -1 (T-018).
+func next_choice_button() -> int:
+	for i: int in button_spells.size():
+		if needs_choice(i):
+			return i
+	return -1
+
+
+func is_chosen(button: int) -> bool:
+	return _chosen[button]
+
+
+## Puts an option on a button once (T-018). The first option that the button held by default is
+## forgotten by the SpellCaster (its upgrades too: the choice comes before the cards of its level).
+## Returns false for a wrong button, an id that is not an option, or a second choice.
+func choose_spell(button: int, id: String) -> bool:
+	if button < 0 or button >= button_spells.size() or _chosen[button] or not options(button).has(id):
+		return false
+	var old: String = button_spells[button]
+	if old != id:
+		spell_caster.forget_manual(old)
+	button_spells[button] = id
+	_chosen[button] = true
+	if is_unlocked(button) and spell_caster.base_damage(id) != null:
+		spell_caster.learn_manual(id)
+	spell_chosen.emit(button, id)
+	return true
 
 
 ## Hero level that opens a button (its slot circle).
@@ -202,11 +281,11 @@ func set_gold_layer(layer_node: Node2D) -> void:
 
 ## Presses a button: checks level, slot and the roll in progress, spends a slot and casts.
 func try_cast(button: int) -> Result:
-	if button < 0 or button >= BUTTON_SPELLS.size():
+	if button < 0 or button >= button_spells.size():
 		return Result.INACTIVE
 	if not active or hero == null or hero.is_dead():
 		return Result.INACTIVE
-	var id: String = BUTTON_SPELLS[button]
+	var id: String = button_spells[button]
 	var reason: Result = Result.CAST
 	if not is_unlocked(button):
 		reason = Result.LOCKED
@@ -214,16 +293,17 @@ func try_cast(button: int) -> Result:
 		return Result.BUSY  # one die at a time; no blink, the die is already on screen
 	elif id == "fireball" and fireball_target(hero.global_position) == null:
 		reason = Result.NO_TARGET
+	elif id == "lightning_bolt" and bolt_target(hero.global_position) == null:
+		reason = Result.NO_TARGET
 	elif not slots.spend(circle_of(button), int(Data.spells[id]["slot_cost"])):
 		reason = Result.NO_SLOT
 	if reason != Result.CAST:
 		cast_failed.emit(button, reason)
 		return reason
-	match id:
-		"thunderwave", "fireball":
-			_start_roll(id)
-		"misty_step":
-			misty_step()
+	if ROLLED_SPELLS.has(id):
+		_start_roll(id)
+	elif id == "misty_step":
+		misty_step()
 	spell_cast.emit(id)
 	return Result.CAST
 
@@ -265,6 +345,12 @@ func finish_roll() -> void:
 			var target: Enemy = fireball_target(hero.global_position)
 			var point: Vector2 = target.global_position if target != null else pending["point"]
 			launch_fireball(face, mode, hero.global_position, point)
+		"burning_hands":
+			burning_hands(face, mode, hero.global_position, cone_direction())
+		"lightning_bolt":
+			var target: Enemy = bolt_target(hero.global_position)
+			var point: Vector2 = target.global_position if target != null else pending["point"]
+			lightning_bolt(face, mode, hero.global_position, point)
 
 
 # --- Cast die ---------------------------------------------------------------------------------
@@ -524,6 +610,147 @@ func knock_back(enemy: Enemy, center: Vector2, distance: float) -> Tween:
 	return tween
 
 
+# --- Burning Hands and Lightning Bolt (T-018, D-040, prototype.md §4b) ------------------------
+
+## Half angle of a cone, radians. SRD 5.2.1: a Cone's width at a point equals that point's distance
+## from the origin (cone_width_ratio 1) → half angle atan(ratio / 2) ≈ 26.6°.
+static func cone_half_angle(id: String = "burning_hands") -> float:
+	var ratio: float = float(Data.spells[id]["params"].get("cone_width_ratio", 1.0))
+	return atan(ratio / 2.0)
+
+
+## True when an enemy circle touches a cone from origin along direction (length, half_angle):
+## its edge is within the length and the circle reaches inside the angle (the angle grows by
+## asin(r / d) for a circle of radius r at distance d). A circle over the origin is always hit.
+static func cone_touches_circle(origin: Vector2, direction: Vector2, length: float, half_angle: float,
+		center: Vector2, radius: float) -> bool:
+	var to: Vector2 = center - origin
+	var distance: float = to.length()
+	if distance <= radius:
+		return true
+	if distance - radius > length:
+		return false
+	var spread: float = half_angle + asin(clampf(radius / distance, 0.0, 1.0))
+	return absf(direction.angle_to(to)) <= spread
+
+
+## Living enemies whose circle touches the cone.
+func enemies_in_cone(origin: Vector2, direction: Vector2, length: float, half_angle: float) -> Array[Enemy]:
+	var result: Array[Enemy] = []
+	for node: Node in get_tree().get_nodes_in_group(Enemy.GROUP):
+		var enemy: Enemy = node as Enemy
+		if enemy == null or enemy.is_dead() or not enemy.is_inside_tree():
+			continue
+		if cone_touches_circle(origin, direction, length, half_angle, enemy.global_position, enemy.radius):
+			result.append(enemy)
+	return result
+
+
+## Direction of Burning Hands (prototype.md §4b): the moving direction; standing — towards the
+## nearest enemy by edge; nobody around — the last facing direction.
+func cone_direction() -> Vector2:
+	var moving: Vector2 = hero.get_move_direction()
+	if not moving.is_zero_approx():
+		return moving.normalized()
+	var nearest: Enemy = SpellCaster.nearest_enemy(get_tree(), hero.global_position)
+	if nearest != null and not nearest.global_position.is_equal_approx(hero.global_position):
+		return hero.global_position.direction_to(nearest.global_position)
+	return hero.facing_direction()
+
+
+## Burning Hands (SRD 5.2.1): 3d6 fire (+ «+1 die» cards and Ruin) rolled once; every enemy
+## touching the cone of radius_px makes a DEX save against the hero DC — half, rounded down.
+## Returns [{"enemy", "save", "saved", "amount"}] in hit order (for tests).
+func burning_hands(face: int, mode: DiceMode, origin: Vector2, direction: Vector2) -> Array[Dictionary]:
+	var id: String = "burning_hands"
+	var row: Dictionary = Data.spells[id]
+	var length: float = spell_caster.radius_for(id)
+	var half_angle: float = cone_half_angle(id)
+	var aim: Vector2 = direction.normalized() if not direction.is_zero_approx() else Vector2.RIGHT
+	var amount: int = roll_damage(spell_caster.damage_for(id), face, mode)
+	var result: Array[Dictionary] = _save_for_half(enemies_in_cone(origin, aim, length, half_angle), id, amount, face)
+	var gold: bool = Dice.is_nat20(face)
+	var color: Color = natural_20_effect_color if gold else DAMAGE_COLORS.get(row["damage_type"], Color.WHITE)
+	var parent: Node = _effects_node(gold)
+	if parent != null:
+		var cone: FireCone = FireCone.new()
+		cone.length = length
+		cone.half_angle = half_angle
+		cone.rotation = aim.angle()
+		cone.duration = cone_seconds
+		var alpha: float = 1.0 if gold else player_effect_alpha
+		cone.fill_color = Color(color, cone_fill_alpha * alpha)
+		cone.edge_color = Color(color, color.a * alpha)
+		parent.add_child(cone)
+		cone.global_position = origin
+	burning_hands_released.emit(origin, aim, gold)
+	return result
+
+
+## Line of Lightning Bolt from params: Vector2(length, width) (SRD 5.2.1: 100 × 5 ft = 750 × 38 px).
+static func bolt_size() -> Vector2:
+	var params: Dictionary = Data.spells["lightning_bolt"]["params"]
+	return Vector2(float(params.get("line_length_px", 0)), float(params.get("line_width_px", 0)))
+
+
+## Lightning Bolt target: the nearest living enemy by edge whose edge is within the line length.
+func bolt_target(from: Vector2) -> Enemy:
+	var target: Enemy = SpellCaster.nearest_enemy(get_tree(), from)
+	if target == null or SpellCaster.edge_distance(from, target) > bolt_size().x:
+		return null
+	return target
+
+
+## Enemies Lightning Bolt would hit now (bot); empty without a target.
+func bolt_line_targets(from: Vector2) -> Array[Enemy]:
+	var target: Enemy = bolt_target(from)
+	if target == null:
+		return []
+	var size: Vector2 = bolt_size()
+	return HeroItems.enemies_on_line_in(get_tree(), from, HeroItems.line_end(from, target.global_position, size.x), size.y)
+
+
+## Lightning Bolt (SRD 5.2.1): 8d6 lightning (+ cards and Ruin) rolled once; every enemy touching the
+## line from `from` through `through` makes a DEX save against the hero DC — half, rounded down.
+## Returns [{"enemy", "save", "saved", "amount"}] in hit order (for tests).
+func lightning_bolt(face: int, mode: DiceMode, from: Vector2, through: Vector2) -> Array[Dictionary]:
+	var id: String = "lightning_bolt"
+	var size: Vector2 = bolt_size()
+	var to: Vector2 = HeroItems.line_end(from, through, size.x)
+	var amount: int = roll_damage(spell_caster.damage_for(id), face, mode)
+	var result: Array[Dictionary] = _save_for_half(HeroItems.enemies_on_line_in(get_tree(), from, to, size.y), id, amount, face)
+	var gold: bool = Dice.is_nat20(face)
+	var parent: Node = _effects_node(gold)
+	if parent != null:
+		var bolt: LightningBoltLine = LightningBoltLine.new()
+		bolt.end = to - from
+		bolt.width = size.y
+		var alpha: float = 1.0 if gold else player_effect_alpha
+		var band: Color = natural_20_effect_color if gold else bolt_color
+		var core: Color = natural_20_blast_color if gold else bolt_core_color
+		bolt.color = Color(band, band.a * alpha)
+		bolt.core_color = Color(core, core.a * alpha)
+		bolt.duration = bolt_seconds
+		parent.add_child(bolt)
+		bolt.global_position = from
+	lightning_bolt_released.emit(from, to, gold)
+	return result
+
+
+## Every target makes a DEX save against the hero DC (d20 + save_bonus ≥ DC — half, rounded down)
+## and takes the damage of `id`. Returns [{"enemy", "save", "saved", "amount"}].
+func _save_for_half(targets: Array[Enemy], id: String, amount: int, face: int) -> Array[Dictionary]:
+	var dc: int = save_dc()
+	var result: Array[Dictionary] = []
+	for enemy: Enemy in targets:
+		var save: int = Dice.d20() + enemy.save_bonus
+		var saved: bool = save >= dc
+		var dealt: int = damage_after_save(amount, saved)
+		result.append({"enemy": enemy, "save": save, "saved": saved, "amount": dealt})
+		enemy.take_damage(dealt, doubles_dice(face), Enemy.HitStyle.NORMAL, id)
+	return result
+
+
 ## Misty Step (prototype.md §4): teleport by teleport_px in the moving direction
 ## (standing — the last one), a short trail at the start point, no roll.
 func misty_step() -> void:
@@ -536,8 +763,9 @@ func misty_step() -> void:
 
 func _start_roll(id: String) -> void:
 	_pending = {"spell_id": id, "face": Dice.d20(), "mode": dice_mode, "left": roll_seconds}
-	if id == "fireball":
-		var target: Enemy = fireball_target(hero.global_position)
+	if id == "fireball" or id == "lightning_bolt":
+		var target: Enemy = fireball_target(hero.global_position) if id == "fireball" \
+			else bolt_target(hero.global_position)
 		_pending["point"] = target.global_position if target != null else hero.global_position
 	_die.start()
 	roll_started.emit(id)

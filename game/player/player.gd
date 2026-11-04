@@ -58,7 +58,7 @@ var immortal: bool = false
 var level: int = 1
 ## Subclass id, "" until chosen on SUBCLASS_LEVEL (T-013: ruin or fate).
 var subclass: String = ""
-## Marked on POWER_LEVEL; the spell itself comes in T-007.
+## Marked on POWER_LEVEL: button 3 opens (T-018: its spell is chosen, Fireball or Lightning Bolt).
 var fireball_learned: bool = false
 
 ## Last non-zero moving direction (Misty Step when standing; T-006). Starts facing right.
@@ -177,7 +177,8 @@ func apply_level(new_level: int) -> void:
 	if new_level == POWER_LEVEL:
 		fireball_learned = true
 		rewards.append({"key": "UI_REWARD_CANTRIPS", "args": []})
-		rewards.append({"key": "UI_REWARD_FIREBALL", "args": []})
+		# T-018 (D-040): the spell of button 3 is chosen on this level (Fireball / Lightning Bolt);
+		# the main scene adds «UI_REWARD_SPELL» with the chosen one.
 	leveled_up.emit(new_level, rewards)
 
 

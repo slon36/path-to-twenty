@@ -1,7 +1,7 @@
 [gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://game/main/main.gd" id="1_main"]
-[ext_resource type="Script" path="res://game/main/grid.gd" id="2_grid"]
+[ext_resource type="Script" path="res://game/main/ground.gd" id="2_ground"]
 [ext_resource type="PackedScene" path="res://game/player/player.tscn" id="3_player"]
 [ext_resource type="Script" path="res://game/enemies/spawner.gd" id="4_spawner"]
 [ext_resource type="PackedScene" path="res://game/ui/hud.tscn" id="5_hud"]
@@ -29,9 +29,9 @@ grow_vertical = 2
 mouse_filter = 2
 color = Color(0.09, 0.1, 0.13, 1)
 
-[node name="Grid" type="Node2D" parent="."]
+[node name="Ground" type="Node2D" parent="."]
 process_mode = 1
-script = ExtResource("2_grid")
+script = ExtResource("2_ground")
 
 [node name="Spawner" type="Node2D" parent="."]
 process_mode = 1
