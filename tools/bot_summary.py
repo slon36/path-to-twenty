@@ -9,6 +9,8 @@ damage, damage_order = {}, []
 # T-016: "BOT item wand bolt hits K at T" and "BOT item regain ..." are many per run -> one line per
 # seed under "-- items --" (bolts, mean hits, regained charges); other item / chest lines stay events.
 items = []
+# T-019: "BOT hp lost total X" (one per run) -> mean; "BOT orb leap at T s" (many) -> count per seed.
+hp_lost, leaps = [], []
 for s in seeds:
     try:
         text = open(os.path.join(reports, f"bot_{label}_seed{s}.log"), encoding="utf-8").read()
@@ -19,13 +21,15 @@ for s in seeds:
         levels.setdefault(int(lvl), {"t": [], "target": int(target)})["t"].append(float(t))
     ends += [f"seed {s}: " + l[4:] for l in re.findall(r"^BOT end.*$", text, re.M)]
     other += [f"seed {s}: " + l[4:] for l in re.findall(
-        r"^BOT (?!level|start|end|dm roll|damage |item wand bolt |item regain ).*$", text, re.M)]
+        r"^BOT (?!level|start|end|dm roll|damage |item wand bolt |item regain |hp lost |orb leap ).*$", text, re.M)]
     hits = [int(k) for k in re.findall(r"^BOT item wand bolt hits (\d+)", text, re.M)]
     regained = sum(int(k) for k in re.findall(r"^BOT item regain \S+ \+(\d+)", text, re.M))
     if hits or regained:
         mean_hits = statistics.mean(hits) if hits else 0
         items.append(f"seed {s}: wand bolts {len(hits)}, hits {sum(hits)} (mean {mean_hits:.1f}), "
                      f"charges regained {regained}")
+    hp_lost += [int(x) for x in re.findall(r"^BOT hp lost total (\d+)", text, re.M)]
+    leaps.append(len(re.findall(r"^BOT orb leap ", text, re.M)))
     for total, dps in re.findall(r"^BOT damage total (\d+) dps ([\d.]+)", text, re.M):
         damage.setdefault("total", []).append(float(total)); damage.setdefault("dps", []).append(float(dps))
     for target, total in re.findall(r"^BOT damage vs (\w+) (\d+)", text, re.M):
@@ -47,6 +51,8 @@ if damage:
     for key in ["total", "dps"] + sorted(k for k in damage if k.startswith("vs ")):
         if key in damage: print(f"{key:15} | {statistics.mean(damage[key]):9.1f}")
 if items: print("-- items --"); print("\n".join(items))
+if hp_lost: print(f"hp lost (mean over {len(hp_lost)} seeds) | {statistics.mean(hp_lost):.1f} | min-max {min(hp_lost)}-{max(hp_lost)}")
+if any(leaps): print(f"orb leaps per seed | {' '.join(map(str, leaps))} | mean {statistics.mean(leaps):.1f}")
 print("-- events --"); print("\n".join(other) or "(none)")
 print("-- ends --"); print("\n".join(ends) or "(none)")
 print(f"ERROR/WARNING lines in bot logs: {errors}")

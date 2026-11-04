@@ -62,9 +62,10 @@ func test_cast_bar_shows_buttons_and_slots() -> void:
 	var bar: CastBar = (main.get_node("Hud") as Hud).cast_bar
 	bar.refresh()
 	assert_bool(bar.visible).is_true()
-	assert_str(bar.name_shown(0)).is_equal("1 · Thunderwave")
+	# T-019 (D-041): button 1 chosen at the start (Chromatic Orb); button 3 — «?» until its choice.
+	assert_str(bar.name_shown(0)).is_equal("1 · Chromatic Orb")
 	assert_str(bar.name_shown(1)).is_equal("2 · Misty Step")
-	assert_str(bar.name_shown(2)).is_equal("3 · Fireball")
+	assert_str(bar.name_shown(2)).is_equal("3 · ?")
 	assert_str(bar.slots_shown(0)).is_equal("●●")
 	assert_str(bar.slots_shown(1)).is_equal("")
 	assert_bool(bar.is_dimmed(0)).is_false()
@@ -74,8 +75,11 @@ func test_cast_bar_shows_buttons_and_slots() -> void:
 	TranslationServer.set_locale("ru")
 	bar.refresh()
 	assert_str(bar.status_shown(1)).is_equal("с 3 ур.")
-	assert_str(bar.name_shown(0)).is_equal("1 · Волна грома")
+	assert_str(bar.name_shown(0)).is_equal("1 · Цветной шар")
+	assert_str(bar.name_shown(2)).is_equal("3 · ?")
 	player.manual_caster.set_physics_process(false)
+	var rat: Enemy = (main.get_node("Spawner") as Spawner).spawn("giant_rat", true)  # a target
+	rat.global_position = player.global_position + Vector2(80.0, 0.0)
 	player.manual_caster.try_cast(0)
 	bar.refresh()
 	assert_str(bar.slots_shown(0)).is_equal("●○")

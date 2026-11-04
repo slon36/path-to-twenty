@@ -58,8 +58,11 @@ func _rat(at: Vector2, health: float = 1000.0) -> Enemy:
 	return rat
 
 
-## Casts Thunderwave (button 1) and reveals `face` at once.
+## Casts button 1 and reveals `face` at once. T-019: its default spell is Chromatic Orb (D-041),
+## which needs an enemy to aim at — a sturdy rat next to the hero.
 func _cast_with_face(caster: ManualCaster, face: int) -> void:
+	if SpellCaster.nearest_enemy(get_tree(), caster.hero.global_position) == null:
+		_rat(caster.hero.global_position + Vector2(60.0, 0.0), 1000000.0)
 	assert_int(caster.try_cast(0)).is_equal(ManualCaster.Result.CAST)
 	caster._pending["face"] = face
 	caster.finish_roll()
@@ -368,7 +371,8 @@ func test_texts_en_and_ru() -> void:
 		"Получено: подкласс Судьба (касты критуют на 16–20, крит возвращает ячейку)")
 
 
-# Bot --auto-cast (measuring flag): Thunderwave only with an enemy in its circle and a slot.
+# Bot --auto-cast (measuring flag): button 1 only with an enemy to hit and a slot
+# (T-019: the default of button 1 is Chromatic Orb — «by readiness» when there is a target).
 func test_bot_auto_cast_thunderwave() -> void:
 	var main: Node2D = _main()
 	var player: Player = main.get_node("Player") as Player
