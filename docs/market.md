@@ -1,5 +1,5 @@
 # Market — обзор рынка и конкурентов
-_Версия: 1.0 · обновлено: 2026-11-03 · этап 1 · основание для D-026, D-029_
+_Версия: 1.1 · обновлено: 2026-11-04 · этап 1–2 · основание для D-026, D-029, D-034_
 
 > Ответ на Q-06 «свободна ли ниша». Поиск — 2026-11-03; мелкие игры могли не попасть.
 > Числа продаж и отзывов — на дату источника, со ссылкой.
@@ -38,6 +38,19 @@ _Версия: 1.0 · обновлено: 2026-11-03 · этап 1 · основ
    Fireball, уровнях 1→20 → проверяем, узнают ли тестеры D&D без подсказки.
 3. Опросы «сыграли бы?» ненадёжны: реальный спрос — прототип, позже wishlist в Steam (этап 7).
 
+## Механики конкурентов (разбор 2026-11-04, протокол раздела 16 инструкций)
+| Механика | У кого | Работа механики | Наш перевод | Статус |
+|---|---|---|---|---|
+| Пассивки на карточках (скорость, радиус, здоровье) | все | рост «тела» героя, сборки не только из оружия | характеристики D&D (INT, DEX, CON, WIS) + Доспехи мага | парковка P-019 |
+| Переброс / пропуск / изгнание карточек | Megabonk, Brotato | защита от плохого выбора | Вдохновение: +1 за натуральную 20, тратится на переброс | парковка P-020 |
+| Сундук с элиты/босса | Vampire Survivors (эволюции через сундук) | праздник после сильного врага | сокровище огра: d20 на виду → число выборов | парковка P-021 |
+| Временные подборы (лечение, магнит) | VS, Megabonk | передышка, сбор опыта | лечение отвергнуто (убивает напряжение), магнит → WIS | отвергнуто |
+| Эволюции оружия | VS | цель внутри забега | «мастерство заклинания» | этап 4–6 |
+| Святилища на карте | Megabonk | точки интереса, риск-награда | алтари | этап 6 |
+| Финальный рой после 10:00 | Megabonk | бесконечная концовка | Эпик 21+ (P-004) | после MVP |
+| Модификаторы сложности за награду | Megabonk | повод возвращаться | уровни Мастера | MVP |
+| Звук: громко только важное | разбор «juice overload» | против утомления | 3 уровня громкости (T-012) | в работе |
+
 ## Источники
 - How To Market A Game — The cycle of a hit genre (2025-11-12): https://howtomarketagame.com/2025/11/12/the-cycle-of-a-hit-genre/
 - Game World Observer — Megabonk 1 млн: https://gameworldobserver.com/2025/10/03/megabonk-is-a-new-indie-hit-on-steam-the-games-sales-have-surpassed-one-million-copies
@@ -49,3 +62,6 @@ _Версия: 1.0 · обновлено: 2026-11-03 · этап 1 · основ
 - GamingBolt — Warlock: Dungeons & Dragons: https://gamingbolt.com/?p=633267
 - Wccftech — Trials of Tav Reloaded: https://wccftech.com/baldurs-gate-3-roguelike-mod-trials-of-tav-gets-huge-revamp-adding-a-superboss/
 - GamesRadar — создатель Vampire Survivors о клонах: https://gamesradar.com/games/roguelike/vampire-survivors-creator-admits-his-success-was-lucky-amid-a-wave-of-cheap-mobile-knock-offs-for-everyone-else-they-have-to-stand-out-among-the-hundreds
+- Vampire Survivors Wiki — Evolution: https://vampire-survivors.fandom.com/wiki/Evolution
+- KeenGamer — Megabonk beginner's guide: https://www.keengamer.com/articles/guides/megabonk-beginners-guide-how-to-play-build-survive-your-first-run/
+- Wayline — Juice Overload: https://www.wayline.io/blog/juice-overload-sensory-feedback-hurts-gameplay
