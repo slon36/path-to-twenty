@@ -364,3 +364,16 @@ func test_texts_en_and_ru() -> void:
 	hud.subclass_panel.choose(1)
 	assert_str(hud.level_up_panel.reward_text()).is_equal(
 		"Получено: подкласс Судьба (касты критуют на 16–20, крит возвращает ячейку)")
+
+
+# Bot --auto-cast (measuring flag): Thunderwave only with an enemy in its circle and a slot.
+func test_bot_auto_cast_thunderwave() -> void:
+	var main: Node2D = _main()
+	var player: Player = main.get_node("Player") as Player
+	assert_bool(main.auto_cast).is_false()  # off without the flag
+	assert_array(main.bot_auto_cast()).is_empty()  # nobody close
+	var rat: Enemy = _rat(player.global_position + Vector2(60.0, 0.0))
+	assert_array(main.bot_auto_cast()).is_equal([0])
+	assert_int(player.spell_slots.current(1)).is_equal(1)
+	assert_array(main.bot_auto_cast()).is_empty()  # the die is rolling
+	rat.remove_from_group(Enemy.GROUP)

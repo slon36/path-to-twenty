@@ -37,6 +37,8 @@ extends Node2D
 ## T-013: on level 3 the subclass choice (Hud.subclass_panel, D-034) comes first, the game paused;
 ## the usual cards of level 3 follow, with the chosen subclass on the «Received: …» plaque.
 ## The HUD shows the subclass icon. Bot: `--subclass=ruin|fate` (default ruin) picks it.
+## Measuring flag --auto-cast (bot only): the bot casts Thunderwave when an enemy is in its circle
+## and Fireball when it has a target, whenever a slot is ready — so Fate (manual casts) is measured.
 
 const LOCALES: PackedStringArray = ["en", "ru"]
 const DAMAGE_NUMBER_SCRIPT: GDScript = preload("res://game/spells/damage_number.gd")
@@ -72,6 +74,8 @@ var bot_mode: bool = false
 var immortal: bool = false
 ## Measuring flag --collect-all: experience of a dead enemy counts at once (T-008).
 var collect_all: bool = false
+## Measuring flag --auto-cast: the bot casts its manual damage spells (T-013). Bot only.
+var auto_cast: bool = false
 ## Subclass the bot takes on level 3 (T-013: --subclass=ruin|fate, default ruin).
 var bot_subclass: String = "ruin"
 ## The level waiting for the subclass choice before its cards; empty when none.
@@ -109,6 +113,7 @@ func _ready() -> void:
 	immortal = args.has("--immortal")
 	collect_all = args.has("--collect-all")
 	bot_subclass = subclass_from_args(args)
+	auto_cast = bot_mode and args.has("--auto-cast")
 	_player.immortal = immortal
 	run_seed = seed_from_args(args, new_run_seed())
 	Dice.set_seed(run_seed)
@@ -146,14 +151,19 @@ func _ready() -> void:
 	if start_at > 0.0:
 		_spawner.skip_to(start_at)
 	if bot_mode:
-		print("BOT start seed=%d immortal=%s collect_all=%s subclass=%s" % [
-			run_seed, str(immortal), str(collect_all), bot_subclass,
+		print("BOT start seed=%d immortal=%s collect_all=%s subclass=%s auto_cast=%s" % [
+			run_seed, str(immortal), str(collect_all), bot_subclass, str(auto_cast),
 		])
 
 
 func _process(_delta: float) -> void:
 	_grid.set_center(_player.global_position)
 	_hud.set_time(_spawner.run_time)
+
+
+func _physics_process(_delta: float) -> void:
+	if auto_cast and not get_tree().paused and not is_run_over():
+		bot_auto_cast()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -182,6 +192,27 @@ static func seed_from_args(args: PackedStringArray, fallback: int) -> int:
 		if arg.begins_with("--seed=") and arg.trim_prefix("--seed=").is_valid_int():
 			return arg.trim_prefix("--seed=").to_int()
 	return fallback
+
+
+## Bot --auto-cast (T-013): Thunderwave (button 1) when an enemy touches its circle, Fireball
+## (button 3) when it has a target; only with a ready slot. Returns the buttons cast this frame.
+func bot_auto_cast() -> Array[int]:
+	var caster: ManualCaster = _player.manual_caster
+	var cast: Array[int] = []
+	for button: int in [0, 2]:
+		var id: String = ManualCaster.BUTTON_SPELLS[button]
+		if not caster.is_unlocked(button) or caster.is_rolling():
+			continue
+		if caster.slots.current(ManualCaster.circle_of(button)) < 1:
+			continue
+		if id == "thunderwave" and caster.enemies_in_radius(
+				_player.global_position, _player.spell_caster.radius_for(id)).is_empty():
+			continue
+		if id == "fireball" and caster.fireball_target(_player.global_position) == null:
+			continue
+		if caster.try_cast(button) == ManualCaster.Result.CAST:
+			cast.append(button)
+	return cast
 
 
 ## --subclass=ID from the user arguments (T-013, bot): a known subclass id, otherwise "ruin".
