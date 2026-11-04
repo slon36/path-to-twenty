@@ -28,6 +28,8 @@ var slow_seconds: float = 0.0
 var burning_damage: int = 0
 var burning_seconds: float = 0.0
 var color: Color = Color.WHITE
+## Damage source for the bot stats: the spell id (T-014).
+var source: String = ""
 
 var _age: float = 0.0
 var _spent: bool = false
@@ -74,7 +76,7 @@ func strike(enemy: Enemy) -> void:
 		enemy.apply_slow(slow_fraction, slow_seconds)
 	if burning_damage > 0:
 		enemy.apply_burning(burning_damage, burning_seconds)
-	enemy.take_damage(result["amount"], result["is_crit"])
+	enemy.take_damage(result["amount"], result["is_crit"], Enemy.HitStyle.NORMAL, source)
 	hit.emit(enemy, result["amount"], result["is_crit"])
 	queue_free()
 

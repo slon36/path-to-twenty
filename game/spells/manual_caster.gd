@@ -62,6 +62,8 @@ const DICE_MODE_KEYS: Dictionary[int, String] = {
 }
 ## Damage type of the Thunderwave synergy «огненная волна» (prototype.md §4): fire, so Ruin adds +2.
 const SYNERGY_DAMAGE_TYPE: String = "fire"
+## Damage source of the synergy for the bot stats (T-014, DamageStats).
+const SYNERGY_SOURCE: String = "synergy"
 const DAMAGE_COLORS: Dictionary[String, Color] = {
 	"thunder": Color(0.7, 0.8, 1.0, 0.9),
 	"fire": Color(1.0, 0.55, 0.15, 0.9),
@@ -356,10 +358,10 @@ func thunderwave(face: int, mode: DiceMode, center: Vector2) -> Array[Dictionary
 		var save: int = Dice.d20() + enemy.save_bonus
 		var saved: bool = save >= dc
 		var dealt: int = damage_after_save(amount, saved)
-		enemy.take_damage(dealt, doubles_dice(face))
+		enemy.take_damage(dealt, doubles_dice(face), Enemy.HitStyle.NORMAL, id)
 		var extra: int = synergy if was_burning and not enemy.is_dead() else 0
 		if extra > 0:
-			enemy.take_damage(extra, false, Enemy.HitStyle.SYNERGY)
+			enemy.take_damage(extra, false, Enemy.HitStyle.SYNERGY, SYNERGY_SOURCE)
 		result.append({"enemy": enemy, "save": save, "saved": saved, "amount": dealt, "synergy": extra})
 		if not enemy.is_dead() and distance > 0.0:
 			knock_back(enemy, center, distance)
@@ -480,7 +482,7 @@ func fireball(face: int, mode: DiceMode, center: Vector2) -> Array[Dictionary]:
 		var saved: bool = save >= dc
 		var dealt: int = damage_after_save(amount, saved)
 		result.append({"enemy": enemy, "save": save, "saved": saved, "amount": dealt})
-		enemy.take_damage(dealt, doubles_dice(face))
+		enemy.take_damage(dealt, doubles_dice(face), Enemy.HitStyle.NORMAL, id)
 	var gold: bool = Dice.is_nat20(face)
 	var color: Color = natural_20_effect_color if gold else DAMAGE_COLORS.get(row["damage_type"], Color.WHITE)
 	_ring(center, radius * wave_start, radius, Color(color, blast_fill_alpha), true, blast_seconds, gold)
