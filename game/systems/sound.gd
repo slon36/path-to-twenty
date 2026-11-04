@@ -58,6 +58,10 @@ const SOUNDS: Dictionary[StringName, Dictionary] = {
 	&"teleport": {"file": "teleport.wav", "tier": Tier.MEDIUM, "voices": 1, "pitch": 0.04, "base_pitch": 1.0, "trim_db": -1.7},
 	&"level_up": {"file": "level_up.wav", "tier": Tier.MEDIUM, "voices": 1, "pitch": 0.0, "base_pitch": 1.0, "trim_db": -0.9},
 	&"dm_roll": {"file": "dm_roll.wav", "tier": Tier.MEDIUM, "voices": 1, "pitch": 0.0, "base_pitch": 1.0, "trim_db": 0.6},
+	# T-016: the wand's Lightning Bolt (medium, T-012) and the wand crumbling to ash — Kenney files
+	# already in the project, pitched up / down (no new files).
+	&"lightning_bolt": {"file": "thunderwave.ogg", "tier": Tier.MEDIUM, "voices": 2, "pitch": 0.05, "base_pitch": 1.6, "trim_db": -2.4},
+	&"item_crumble": {"file": "enemy_death.ogg", "tier": Tier.MEDIUM, "voices": 1, "pitch": 0.0, "base_pitch": 0.55, "trim_db": -4.8},
 	&"natural_20": {"file": "natural_20.ogg", "tier": Tier.LOUD, "voices": 1, "pitch": 0.0, "base_pitch": 1.0, "trim_db": -1.8},
 	&"fireball": {"file": "fireball.ogg", "tier": Tier.LOUD, "voices": 2, "pitch": 0.05, "base_pitch": 0.9, "trim_db": -2.1},
 	&"ogre_spawn": {"file": "ogre_spawn.ogg", "tier": Tier.LOUD, "voices": 1, "pitch": 0.0, "base_pitch": 0.8, "trim_db": -2.1},

@@ -8,10 +8,10 @@ extends RefCounted
 ##   BOT damage total <sum> dps <sum / run seconds>
 ##   BOT damage vs ogre <total> / BOT damage vs boss <total>
 
-## Sources in log order (T-014 step 5).
+## Sources in log order (T-014 step 5; T-016: item_wand — the Wand of Lightning Bolts).
 const SOURCES: PackedStringArray = [
 	"fire_bolt", "ray_of_frost", "shocking_grasp", "magic_missile", "scorching_ray", "burning",
-	"thunderwave", "fireball", "synergy", "other",
+	"thunderwave", "fireball", "synergy", "item_wand", "other",
 ]
 const OTHER: String = "other"
 ## Enemy ids whose damage is kept apart: log name → enemy id.
