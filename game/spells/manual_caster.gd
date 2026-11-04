@@ -223,10 +223,11 @@ func needs_choice(button: int) -> bool:
 	return is_unlocked(button) and options(button).size() > 1 and not _chosen[button]
 
 
-## First button waiting for its choice, or -1 (T-018).
-func next_choice_button() -> int:
+## First button waiting for its choice, or -1 (T-018). at_level ≥ 1 — only buttons that open on
+## that level or earlier (several levels at once: the choice comes with its own level).
+func next_choice_button(at_level: int = 0) -> int:
 	for i: int in button_spells.size():
-		if needs_choice(i):
+		if needs_choice(i) and (at_level < 1 or unlock_level(i) <= at_level):
 			return i
 	return -1
 

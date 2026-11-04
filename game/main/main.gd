@@ -655,7 +655,7 @@ func _show_next_level() -> void:
 		if next["level"] == Player.SUBCLASS_LEVEL and _player.needs_subclass():
 			_open_subclass_choice(next)
 			return
-		var button: int = _player.manual_caster.next_choice_button()
+		var button: int = _player.manual_caster.next_choice_button(next["level"])
 		if button >= 0:
 			_open_spell_choice(next, button)
 			return
@@ -704,7 +704,7 @@ func _on_subclass_chosen(id: String) -> void:
 ## Start of the run (T-018): the choice of button 1 before the game goes on. Returns true when
 ## a choice opened.
 func open_start_choice() -> bool:
-	if _player.manual_caster.next_choice_button() < 0:
+	if _player.manual_caster.next_choice_button(_player.level) < 0:
 		return false
 	var rewards: Array[Dictionary] = []
 	_pending_levels.push_front({"level": _player.level, "rewards": rewards, "cards": false})
