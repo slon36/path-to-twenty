@@ -37,6 +37,19 @@ extends Node2D
 ## (standing — towards the nearest enemy), DEX save, half on success. Lightning Bolt (SRD 5.2.1):
 ## a line line_length_px × line_width_px from the hero through the nearest enemy by edge (the line
 ## of the T-016 wand, HeroItems), DEX save, half. Both are casts: cast die, Fate crit, Ruin +2.
+## T-019 (D-041, prototype.md §4b): Thunderwave and Burning Hands are out of the choice (code kept,
+## spells.csv status «выключено»). Button 1: Chromatic Orb / Ice Knife / Grease; button 3: Fireball /
+## Lightning Bolt (line 750 × 76) / Ice Storm / Vitriolic Sphere. Until a choice the HUD shows «?».
+## Chromatic Orb: a mote flies to the nearest enemy, 3d8 of the element chosen on the card
+## (orb_element: fire, cold, lightning, acid); the d8s show over the target (OrbDice); a double —
+## the orb leaps once to the nearest other enemy within leap_px of the target, a new damage roll.
+## Ice Knife: a shard flies to the nearest enemy, 1d10 piercing, then a 2d6 cold burst radius_px
+## (56) around it — the target and everyone near, DEX save, half. Grease: a GreasePool of 150 px at the
+## centre of the crowd_size nearest enemies — no die (no damage), saves and Prone are the pool's.
+## Ice Storm: 2d10 bludgeoning + 4d6 cold r150 at the densest crowd, DEX half; the ground slows by
+## ground_slow for ground_s. Vitriolic Sphere: 8d4 acid r150, DEX half; who failed takes later_dice
+## acid later_s after (rolled with the cast: crit and face multiplier apply). All damaging ones are
+## casts: cast die, Fate crit, Ruin +2 (fire / lightning only), «+1 die» on damage_dice.
 
 signal spell_cast(spell_id: String)
 ## A cast did not happen: button 0..2 and the reason (Result).
@@ -60,25 +73,48 @@ signal burning_hands_released(origin: Vector2, direction: Vector2, natural_20: b
 signal lightning_bolt_released(from: Vector2, to: Vector2, natural_20: bool)
 ## The spell of a button was chosen (T-018).
 signal spell_chosen(button: int, spell_id: String)
+## Chromatic Orb hit a target: the d8 faces and the damage (T-019).
+signal orb_struck(target: Enemy, faces: PackedInt32Array, amount: int, natural_20: bool)
+## Chromatic Orb rolled a double and leaps to `to` (T-019, bot «BOT orb leap»).
+signal orb_leaped(from: Vector2, to: Enemy)
+## Ice Knife burst at center (T-019: its sound).
+signal ice_knife_released(center: Vector2, natural_20: bool)
+## Grease puddle made (T-019: its sound).
+signal grease_created(pool: GreasePool)
+## Ice Storm / Vitriolic Sphere went off at center (T-019: shake and sound like Fireball's).
+signal blast_released(spell_id: String, center: Vector2, radius: float, natural_20: bool)
 ## A Fate crit on a face below 20 (T-013): purple, no slow motion.
 signal fate_crit(face: int)
 ## A crit gave back the slot of its circle (T-013, Fate).
 signal slot_refunded(circle: int)
 
-## NO_TARGET — Fireball / Lightning Bolt with no enemy in range (T-007, T-018): nothing spent.
+## NO_TARGET — no enemy for the spell (Fireball, Lightning Bolt, T-019: all new ones): nothing spent.
 enum Result { CAST, INACTIVE, LOCKED, NO_TARGET, NO_SLOT, BUSY }
 enum DiceMode { UP_ONLY, BOTH_WAYS }
 
 ## Spell of each button before any choice — the first option (prototype.md §4: manual 6–8).
-const BUTTON_SPELLS: PackedStringArray = ["thunderwave", "misty_step", "fireball"]
-## Options of each button when it opens (T-018, D-040, prototype.md §4b); one option — no choice.
+## T-019: the HUD shows «?» on a button with a choice until it is made (UI_CAST_UNKNOWN).
+const BUTTON_SPELLS: PackedStringArray = ["chromatic_orb", "misty_step", "fireball"]
+## Options of each button when it opens (T-018, D-040; T-019, D-041, prototype.md §4b); one option —
+## no choice. Thunderwave and Burning Hands are off (D-041): their code stays, they are not offered.
 const BUTTON_OPTIONS: Array = [
-	["thunderwave", "burning_hands"], ["misty_step"], ["fireball", "lightning_bolt"],
+	["chromatic_orb", "ice_knife", "grease"], ["misty_step"],
+	["fireball", "lightning_bolt", "ice_storm", "vitriolic_sphere"],
 ]
+## Elements of Chromatic Orb on its card (SRD 5.2.1: our four of six; prototype.md §4b), the first —
+## the default.
+const ORB_ELEMENTS: PackedStringArray = ["fire", "cold", "lightning", "acid"]
+## Spells that fly to the densest crowd and explode there (Fireball, T-019: Ice Storm, Vitriolic Sphere).
+const AREA_SPELLS: PackedStringArray = ["fireball", "ice_storm", "vitriolic_sphere"]
+## Spells that fly as a mote to the nearest enemy (T-019).
+const SHOT_SPELLS: PackedStringArray = ["chromatic_orb", "ice_knife"]
 ## Slot circle of each button (prototype.md §5: 1 / 2 / 3; every option has its button's circle).
 const BUTTON_CIRCLES: PackedInt32Array = [1, 2, 3]
 ## Spells that roll the cast die (damage) and their effect.
-const ROLLED_SPELLS: PackedStringArray = ["thunderwave", "fireball", "burning_hands", "lightning_bolt"]
+const ROLLED_SPELLS: PackedStringArray = [
+	"thunderwave", "fireball", "burning_hands", "lightning_bolt",
+	"chromatic_orb", "ice_knife", "ice_storm", "vitriolic_sphere",
+]
 const BUTTON_ACTIONS: Array[StringName] = [&"cast_1", &"cast_2", &"cast_3"]
 ## Translation key of each dice mode name.
 const DICE_MODE_KEYS: Dictionary[int, String] = {
@@ -93,6 +129,10 @@ const DAMAGE_COLORS: Dictionary[String, Color] = {
 	"thunder": Color(0.7, 0.8, 1.0, 0.9),
 	"fire": Color(1.0, 0.55, 0.15, 0.9),
 	"lightning": Color(0.75, 0.9, 1.0, 0.9),
+	"cold": Color(0.6, 0.88, 1.0, 0.9),
+	"acid": Color(0.55, 0.95, 0.25, 0.9),
+	"piercing": Color(0.85, 0.95, 1.0, 0.9),
+	"bludgeoning": Color(0.85, 0.92, 1.0, 0.9),
 }
 
 ## Cast die mode of this session (prototype.md §5: «only up» by default); survives «play again».
@@ -139,6 +179,11 @@ static var dice_mode: DiceMode = DiceMode.UP_ONLY
 @export var bolt_color: Color = Color(0.6, 0.8, 1.0, 0.45)
 @export var bolt_core_color: Color = Color(1.0, 1.0, 0.85, 0.95)
 @export var bolt_seconds: float = 0.3
+## T-019: an Ice Storm ground refreshes Slowed for this long on each enemy on it every tick, s
+## (leaving the ground ends the slow quickly).
+@export var ground_slow_refresh: float = 0.1
+## Size of the Chromatic Orb / Ice Knife mote, px (looks).
+@export var mote_radius: float = 8.0
 
 ## Hero, damage numbers source and slots — set by Player.setup through setup().
 var hero: Player = null
@@ -157,6 +202,8 @@ var crit_from_face: int = 20
 var crit_refunds_slot: bool = false
 ## Spell of each button for this hero (T-018: the choice when the button opens).
 var button_spells: PackedStringArray = BUTTON_SPELLS.duplicate()
+## Element of Chromatic Orb (T-019: chosen on its card; fire by default).
+var orb_element: String = ORB_ELEMENTS[0]
 
 ## Buttons whose spell was chosen (T-018).
 var _chosen: Array[bool] = [false, false, false]
@@ -164,8 +211,15 @@ var _chosen: Array[bool] = [false, false, false]
 ## Roll in progress: {"spell_id", "face", "mode", "left"}; empty when none.
 var _pending: Dictionary = {}
 var _die: CastDie = null
-## Fireballs in flight: {"face", "mode", "from", "to", "left", "time", "node"}.
+## Fireballs in flight: {"face", "mode", "from", "to", "left", "time", "node"}; T-019: + "spell".
 var _shots: Array[Dictionary] = []
+## Chromatic Orb / Ice Knife motes in flight (T-019): {"spell", "face", "mode", "pos", "target",
+## "leaped", "node"}.
+var _motes: Array[Dictionary] = []
+## Ice Storm grounds (T-019): {"center", "radius", "left"}.
+var _grounds: Array[Dictionary] = []
+## Vitriolic Sphere second hits waiting (T-019): {"enemies", "amount", "crit", "left", "center"}.
+var _later_hits: Array[Dictionary] = []
 
 
 func _ready() -> void:
@@ -292,9 +346,7 @@ func try_cast(button: int) -> Result:
 		reason = Result.LOCKED
 	elif spell_caster.base_damage(id) != null and is_rolling():
 		return Result.BUSY  # one die at a time; no blink, the die is already on screen
-	elif id == "fireball" and fireball_target(hero.global_position) == null:
-		reason = Result.NO_TARGET
-	elif id == "lightning_bolt" and bolt_target(hero.global_position) == null:
+	elif not has_target(id, hero.global_position):
 		reason = Result.NO_TARGET
 	elif not slots.spend(circle_of(button), int(Data.spells[id]["slot_cost"])):
 		reason = Result.NO_SLOT
@@ -305,13 +357,31 @@ func try_cast(button: int) -> Result:
 		_start_roll(id)
 	elif id == "misty_step":
 		misty_step()
+	elif id == "grease":
+		grease(grease_center(hero.global_position))
 	spell_cast.emit(id)
 	return Result.CAST
 
 
-## Ticks the cast die (at the end of the roll the effect lands) and the Fireballs in flight.
+## True when a spell has something to aim at from `from` (T-019: NO_TARGET otherwise). Spells
+## without a target (Misty Step, Thunderwave, Burning Hands) always can.
+func has_target(id: String, from: Vector2) -> bool:
+	if AREA_SPELLS.has(id):
+		return area_target(id, from) != null
+	if id == "lightning_bolt":
+		return bolt_target(from) != null
+	if SHOT_SPELLS.has(id) or id == "grease":
+		return SpellCaster.nearest_enemy(get_tree(), from) != null
+	return true
+
+
+## Ticks the cast die (at the end of the roll the effect lands), the Fireballs in flight and
+## (T-019) the motes, the Ice Storm grounds and the Vitriolic Sphere second hits.
 func advance(delta: float) -> void:
 	_advance_shots(delta)
+	_advance_motes(delta)
+	_advance_grounds(delta)
+	_advance_later_hits(delta)
 	if _pending.is_empty():
 		return
 	_pending["left"] = float(_pending["left"]) - delta
@@ -341,11 +411,16 @@ func finish_roll() -> void:
 	match pending["spell_id"]:
 		"thunderwave":
 			thunderwave(face, mode, hero.global_position)
-		"fireball":
+		"fireball", "ice_storm", "vitriolic_sphere":
 			# The crowd moved while the die rolled: aim again; nobody left — the old point.
-			var target: Enemy = fireball_target(hero.global_position)
+			var id: String = pending["spell_id"]
+			var target: Enemy = area_target(id, hero.global_position)
 			var point: Vector2 = target.global_position if target != null else pending["point"]
-			launch_fireball(face, mode, hero.global_position, point)
+			launch_area(id, face, mode, hero.global_position, point)
+		"chromatic_orb", "ice_knife":
+			var target: Enemy = SpellCaster.nearest_enemy(get_tree(), hero.global_position)
+			if target != null:
+				launch_mote(pending["spell_id"], face, mode, hero.global_position, target)
 		"burning_hands":
 			burning_hands(face, mode, hero.global_position, cone_direction())
 		"lightning_bolt":
@@ -491,9 +566,15 @@ func synergy_dice(text: String) -> DamageDice:
 ## the most other enemies within the blast radius (centre to centre); a tie goes to the nearer one.
 ## Null when no enemy is in range.
 func fireball_target(from: Vector2) -> Enemy:
-	var params: Dictionary = Data.spells["fireball"]["params"]
+	return area_target("fireball", from)
+
+
+## Target of an area spell (Fireball; T-019: Ice Storm, Vitriolic Sphere) — the densest crowd by
+## its own target_range_px and radius.
+func area_target(id: String, from: Vector2) -> Enemy:
+	var params: Dictionary = Data.spells[id]["params"]
 	var max_range: float = float(params.get("target_range_px", 0))
-	var neighbour_radius: float = spell_caster.radius_for("fireball")
+	var neighbour_radius: float = spell_caster.radius_for(id)
 	var enemies: Array[Enemy] = []
 	for node: Node in get_tree().get_nodes_in_group(Enemy.GROUP):
 		var enemy: Enemy = node as Enemy
@@ -525,16 +606,23 @@ static func count_neighbours(enemy: Enemy, enemies: Array[Enemy], radius: float)
 
 ## Sends a Fireball from `from` to `to`: it explodes after travel_s (prototype.md §4: ~0.25 s).
 func launch_fireball(face: int, mode: DiceMode, from: Vector2, to: Vector2) -> void:
-	var travel: float = float(Data.spells["fireball"]["params"].get("travel_s", 0.0))
+	launch_area("fireball", face, mode, from, to)
+
+
+## Sends an area spell (Fireball, Ice Storm, Vitriolic Sphere) from `from` to `to`; it lands after
+## its travel_s.
+func launch_area(id: String, face: int, mode: DiceMode, from: Vector2, to: Vector2) -> void:
+	var travel: float = float(Data.spells[id]["params"].get("travel_s", 0.0))
 	var node: FireballShot = null
 	var parent: Node = _effects_node(Dice.is_nat20(face))
 	if parent != null:
 		node = FireballShot.new()
-		if Dice.is_nat20(face):
-			node.color = natural_20_effect_color
+		node.color = natural_20_effect_color if Dice.is_nat20(face) \
+			else Color(DAMAGE_COLORS.get(_look_type(id), Color.WHITE), 1.0)
 		parent.add_child(node)
 		node.global_position = from
-	_shots.append({"face": face, "mode": mode, "from": from, "to": to, "left": travel, "time": travel, "node": node})
+	_shots.append({"spell": id, "face": face, "mode": mode, "from": from, "to": to, "left": travel,
+		"time": travel, "node": node})
 	if travel <= 0.0:
 		_advance_shots(0.0)
 
@@ -559,7 +647,13 @@ func _advance_shots(delta: float) -> void:
 		var node: FireballShot = shot["node"]
 		if is_instance_valid(node):
 			node.queue_free()
-		fireball(shot["face"], shot["mode"], shot["to"])
+		match str(shot.get("spell", "fireball")):
+			"ice_storm":
+				ice_storm(shot["face"], shot["mode"], shot["to"])
+			"vitriolic_sphere":
+				vitriolic_sphere(shot["face"], shot["mode"], shot["to"])
+			_:
+				fireball(shot["face"], shot["mode"], shot["to"])
 
 
 ## Fireball explosion (prototype.md §4): 8d6 fire (+ upgrades and Ruin) rolled once; every enemy
@@ -752,6 +846,348 @@ func _save_for_half(targets: Array[Enemy], id: String, amount: int, face: int) -
 	return result
 
 
+# --- Spellbook part 2 (T-019, D-041, prototype.md §4b) ----------------------------------------
+
+## Colour family of a spell's look: Chromatic Orb — its element; Ice Knife and Ice Storm — cold;
+## others — their damage_type.
+func _look_type(id: String) -> String:
+	if id == "chromatic_orb":
+		return orb_element
+	if id == "ice_storm" or id == "ice_knife":
+		return "cold"
+	return str(Data.spells[id]["damage_type"])
+
+
+## Sets the element of Chromatic Orb (T-019: from its card). Returns false for an unknown element.
+func set_orb_element(element: String) -> bool:
+	if not ORB_ELEMENTS.has(element):
+		return false
+	orb_element = element
+	return true
+
+
+## Damage of Chromatic Orb now: 3d8 with «+1 die» cards; the type bonus (Ruin) goes by the chosen
+## element, not by the spells.csv type (fire, lightning: +2; cold, acid: 0).
+func orb_damage() -> DamageDice:
+	var id: String = "chromatic_orb"
+	var dice: DamageDice = spell_caster.damage_for(id)
+	var row_bonus: int = spell_caster.type_bonus(str(Data.spells[id]["damage_type"]))
+	return dice.modified(0, spell_caster.type_bonus(orb_element) - row_bonus)
+
+
+## True when a face repeats (SRD Chromatic Orb: the same number on two of the d8s — it leaps).
+static func has_double(faces: PackedInt32Array) -> bool:
+	for i: int in faces.size():
+		for j: int in range(i + 1, faces.size()):
+			if faces[i] == faces[j]:
+				return true
+	return false
+
+
+## Chance of a double on n dice of `sides` sides: 1 − (sides·(sides−1)·…) / sides^n (3d8 → 34.4%,
+## tools/key_choice.py).
+static func double_chance(n: int, sides: int) -> float:
+	var all_different: float = 1.0
+	for i: int in n:
+		all_different *= float(maxi(sides - i, 0)) / sides
+	return 1.0 - all_different
+
+
+## Where the orb leaps from a target standing at `at`: the nearest other living enemy by edge
+## within leap_px (225). Null when there is none — no leap.
+func orb_leap_target(from_enemy: Enemy, at: Vector2) -> Enemy:
+	var reach: float = float(Data.spells["chromatic_orb"]["params"].get("leap_px", 0))
+	var best: Enemy = null
+	var best_distance: float = INF
+	for node: Node in get_tree().get_nodes_in_group(Enemy.GROUP):
+		var enemy: Enemy = node as Enemy
+		if enemy == null or enemy == from_enemy or enemy.is_dead() or not enemy.is_inside_tree():
+			continue
+		var distance: float = SpellCaster.edge_distance(at, enemy)
+		if distance <= reach and distance < best_distance:
+			best = enemy
+			best_distance = distance
+	return best
+
+
+## Sends a Chromatic Orb / Ice Knife mote from `from` to a target; it follows the target and hits on
+## arrival (projectile_speed). leaped — the second flight of the orb (it does not leap again).
+func launch_mote(id: String, face: int, mode: DiceMode, from: Vector2, target: Enemy, leaped: bool = false) -> void:
+	var gold: bool = Dice.is_nat20(face)
+	var node: FireballShot = null
+	var parent: Node = _effects_node(gold)
+	if parent != null:
+		node = FireballShot.new()
+		node.radius = mote_radius
+		node.color = natural_20_effect_color if gold else Color(DAMAGE_COLORS.get(_look_type(id), Color.WHITE), 1.0)
+		parent.add_child(node)
+		node.global_position = from
+	_motes.append({"spell": id, "face": face, "mode": mode, "pos": from, "target": target, "leaped": leaped,
+		"node": node})
+
+
+func motes_in_flight() -> int:
+	return _motes.size()
+
+
+func _advance_motes(delta: float) -> void:
+	var landed: Array[Dictionary] = []
+	for mote: Dictionary in _motes:
+		var target: Variant = mote["target"]
+		if not is_instance_valid(target) or (target as Enemy).is_dead():
+			# The target died in flight: the living enemy nearest to the mote; nobody — it is gone.
+			target = SpellCaster.nearest_enemy(get_tree(), mote["pos"])
+			mote["target"] = target
+			if target == null:
+				landed.append(mote)
+				continue
+		var enemy: Enemy = target as Enemy
+		var speed: float = float(Data.spells[mote["spell"]]["params"].get("projectile_speed", 0))
+		var pos: Vector2 = mote["pos"]
+		var step: float = speed * delta
+		if speed <= 0.0 or pos.distance_to(enemy.global_position) - enemy.radius <= step:
+			mote["pos"] = enemy.global_position
+			landed.append(mote)
+		else:
+			mote["pos"] = pos.move_toward(enemy.global_position, step)
+		if is_instance_valid(mote["node"]):
+			(mote["node"] as Node2D).global_position = mote["pos"]
+	for mote: Dictionary in landed:
+		_motes.erase(mote)
+		if is_instance_valid(mote["node"]):
+			(mote["node"] as Node).queue_free()
+		var target: Variant = mote["target"]
+		if not active or not is_instance_valid(target) or (target as Enemy).is_dead():
+			continue
+		if mote["spell"] == "chromatic_orb":
+			orb_hit(mote["face"], mote["mode"], target as Enemy, mote["leaped"])
+		else:
+			ice_knife(mote["face"], mote["mode"], target as Enemy)
+
+
+## Chromatic Orb hit (SRD 5.2.1, prototype.md §4b): 3d8 of orb_element (+ cards, + Ruin by element)
+## rolled die by die (dice ×2 on a crit), × the face multiplier of the cast, no save; the d8s show over
+## the target for dice_show_s. A double and not leaped yet — the orb leaps once to orb_leap_target
+## (not the same target) and rolls its damage anew there. Returns {"faces", "amount", "leap_target"}.
+func orb_hit(face: int, mode: DiceMode, target: Enemy, leaped: bool = false) -> Dictionary:
+	var id: String = "chromatic_orb"
+	var params: Dictionary = Data.spells[id]["params"]
+	var damage: DamageDice = orb_damage()
+	var count: int = damage.dice * (2 if doubles_dice(face) else 1)
+	var faces: PackedInt32Array = []
+	var rolled: int = damage.flat
+	for i: int in count:
+		var die_face: int = Dice.roll(1, damage.sides)
+		faces.append(die_face)
+		rolled += die_face
+	var amount: int = maxi(roundi(rolled * multiplier(face, mode)), 0)
+	var at: Vector2 = target.global_position
+	target.take_damage(amount, doubles_dice(face), Enemy.HitStyle.NORMAL, id)
+	var gold: bool = Dice.is_nat20(face)
+	orb_struck.emit(target, faces, amount, gold)
+	var color: Color = natural_20_effect_color if gold else DAMAGE_COLORS.get(orb_element, Color.WHITE)
+	_ring(at, target.radius * 0.5, target.radius * 2.2, color, false, wave_seconds * 0.6, gold)
+	var parent: Node = _effects_node(gold)
+	if parent != null:
+		var dice_node: OrbDice = OrbDice.new()
+		dice_node.faces = faces
+		dice_node.duration = float(params.get("dice_show_s", 0.6))
+		dice_node.color = Color(color, 1.0)
+		parent.add_child(dice_node)
+		dice_node.global_position = at + Vector2(0.0, -target.radius - 26.0)
+	var next: Enemy = null
+	if not leaped and has_double(faces):
+		next = orb_leap_target(target, at)
+		if next != null:
+			orb_leaped.emit(at, next)
+			launch_mote(id, face, mode, at, next, true)
+	return {"faces": faces, "amount": amount, "leap_target": next}
+
+
+## Ice Knife (SRD 5.2.1, prototype.md §4b): 1d10 piercing (+ cards) on the target, no save; then a
+## burst_dice cold burst of radius_px (56 px — our 7.5 ft) around it: the target and everyone near
+## make a DEX save, half. One roll for the burst; crit and the face multiplier apply to both.
+## Returns {"hit": amount, "burst": [{"enemy", "save", "saved", "amount"}]}.
+func ice_knife(face: int, mode: DiceMode, target: Enemy) -> Dictionary:
+	var id: String = "ice_knife"
+	var params: Dictionary = Data.spells[id]["params"]
+	var center: Vector2 = target.global_position
+	var hit: int = roll_damage(spell_caster.damage_for(id), face, mode)
+	target.take_damage(hit, doubles_dice(face), Enemy.HitStyle.NORMAL, id)
+	var burst_type: String = str(params.get("burst_type", "cold"))
+	var burst_dice: DamageDice = DamageDice.parse(str(params.get("burst_dice", "")))
+	var burst: int = 0
+	if burst_dice != null:
+		burst = roll_damage(burst_dice.modified(0, spell_caster.type_bonus(burst_type)), face, mode)
+	var radius: float = spell_caster.radius_for(id)
+	var result: Array[Dictionary] = _save_for_half(enemies_in_radius(center, radius), id, burst, face)
+	var gold: bool = Dice.is_nat20(face)
+	var color: Color = natural_20_effect_color if gold else DAMAGE_COLORS.get(burst_type, Color.WHITE)
+	_ring(center, radius * wave_start, radius, Color(color, blast_fill_alpha), true, blast_seconds * 0.7, gold)
+	_ring(center, radius * wave_start, radius, color, false, blast_seconds * 0.7, gold)
+	ice_knife_released.emit(center, gold)
+	return {"hit": hit, "burst": result}
+
+
+## Centre of a Grease puddle (prototype.md §4b): the mean position of the crowd_size (5) enemies
+## nearest to `from` by edge; `from` itself when there is nobody.
+func grease_center(from: Vector2) -> Vector2:
+	var count: int = int(Data.spells["grease"]["params"].get("crowd_size", 5))
+	var near: Array[Enemy] = SpellCaster.nearest_enemies(get_tree(), from, count)
+	if near.is_empty():
+		return from
+	var sum: Vector2 = Vector2.ZERO
+	for enemy: Enemy in near:
+		sum += enemy.global_position
+	return sum / near.size()
+
+
+## Side of the Grease square, px (radius_px column: 150).
+static func grease_size() -> float:
+	return float(Data.spells["grease"]["radius_px"])
+
+
+## Enemies a Grease puddle cast now would cover (bot); empty when there is no enemy.
+func grease_targets(from: Vector2) -> Array[Enemy]:
+	if SpellCaster.nearest_enemy(get_tree(), from) == null:
+		return []
+	return GreasePool.enemies_on(get_tree(), grease_center(from), grease_size())
+
+
+## Grease (SRD 5.2.1, prototype.md §4b): a GreasePool of grease_size() at center for duration_s with
+## the hero's DC now; enemies already on it save at once (they «enter»). No damage, no cast die.
+## Returns the pool (on the effects layer; without it — on this caster, top_level).
+func grease(center: Vector2) -> GreasePool:
+	var params: Dictionary = Data.spells["grease"]["params"]
+	var pool: GreasePool = GreasePool.new()
+	pool.size = grease_size()
+	pool.duration = float(params.get("duration_s", 0))
+	pool.save_every = float(params.get("save_every_s", 1))
+	pool.prone_seconds = float(params.get("prone_s", 0))
+	pool.prone_speed = float(params.get("prone_speed", 1))
+	pool.dc = save_dc()
+	var parent: Node = effects if effects != null else self
+	if parent == self:
+		pool.top_level = true
+	parent.add_child(pool)
+	pool.global_position = center
+	pool.advance(0.0)
+	grease_created.emit(pool)
+	return pool
+
+
+## Ice Storm (SRD 5.2.1, prototype.md §4b): 2d10 bludgeoning (+ cards) + cold_dice cold rolled once,
+## every enemy touching the circle makes a DEX save — half. The ground stays ground_s and slows
+## everyone on it by ground_slow (refreshed every tick for ground_slow_refresh).
+## Returns [{"enemy", "save", "saved", "amount"}].
+func ice_storm(face: int, mode: DiceMode, center: Vector2) -> Array[Dictionary]:
+	var id: String = "ice_storm"
+	var params: Dictionary = Data.spells[id]["params"]
+	var radius: float = spell_caster.radius_for(id)
+	var amount: int = roll_damage(spell_caster.damage_for(id), face, mode)
+	var cold: DamageDice = DamageDice.parse(str(params.get("cold_dice", "")))
+	if cold != null:
+		amount += roll_damage(cold.modified(0, spell_caster.type_bonus("cold")), face, mode)
+	var result: Array[Dictionary] = _save_for_half(enemies_in_radius(center, radius), id, amount, face)
+	var seconds: float = float(params.get("ground_s", 0))
+	_grounds.append({"center": center, "radius": radius, "left": seconds,
+		"slow": float(params.get("ground_slow", 0))})
+	_advance_grounds(0.0)
+	var gold: bool = Dice.is_nat20(face)
+	var parent: Node = _effects_node(gold)
+	if parent != null:
+		var ground: IceStormGround = IceStormGround.new()
+		ground.radius = radius
+		ground.duration = seconds
+		if gold:
+			ground.ground_color = Color(natural_20_effect_color, 0.3)
+		parent.add_child(ground)
+		ground.global_position = center
+	_blast_rings(center, radius, natural_20_effect_color if gold else DAMAGE_COLORS["cold"], gold)
+	blast_released.emit(id, center, radius, gold)
+	return result
+
+
+## Ice Storm grounds on the field now (tests).
+func grounds_now() -> int:
+	return _grounds.size()
+
+
+func _advance_grounds(delta: float) -> void:
+	var gone: Array[Dictionary] = []
+	for ground: Dictionary in _grounds:
+		ground["left"] = float(ground["left"]) - delta
+		if float(ground["left"]) <= 0.0:
+			gone.append(ground)
+			continue
+		for enemy: Enemy in enemies_in_radius(ground["center"], ground["radius"]):
+			enemy.apply_slow(ground["slow"], ground_slow_refresh)
+	for ground: Dictionary in gone:
+		_grounds.erase(ground)
+
+
+## Vitriolic Sphere (SRD 5.2.1, our translation D-041: 8d4 + 4d4): 8d4 acid (+ cards) rolled once,
+## every enemy touching the circle makes a DEX save — half; who failed takes later_dice acid later_s
+## after (rolled now with the cast: crit and the face multiplier apply). Returns
+## [{"enemy", "save", "saved", "amount", "later"}] — later: the second hit waiting for it (0 — none).
+func vitriolic_sphere(face: int, mode: DiceMode, center: Vector2) -> Array[Dictionary]:
+	var id: String = "vitriolic_sphere"
+	var params: Dictionary = Data.spells[id]["params"]
+	var radius: float = spell_caster.radius_for(id)
+	var amount: int = roll_damage(spell_caster.damage_for(id), face, mode)
+	var later_dice: DamageDice = DamageDice.parse(str(params.get("later_dice", "")))
+	var later: int = 0
+	if later_dice != null:
+		later = roll_damage(later_dice.modified(0, spell_caster.type_bonus("acid")), face, mode)
+	var result: Array[Dictionary] = _save_for_half(enemies_in_radius(center, radius), id, amount, face)
+	var failed: Array = []
+	for hit: Dictionary in result:
+		var waits: bool = later > 0 and not hit["saved"] and not (hit["enemy"] as Enemy).is_dead()
+		hit["later"] = later if waits else 0
+		if waits:
+			failed.append(hit["enemy"])
+	var gold: bool = Dice.is_nat20(face)
+	if not failed.is_empty():
+		_later_hits.append({"enemies": failed, "amount": later, "crit": doubles_dice(face),
+			"left": float(params.get("later_s", 0)), "center": center, "radius": radius, "gold": gold})
+	_blast_rings(center, radius, natural_20_effect_color if gold else DAMAGE_COLORS["acid"], gold)
+	blast_released.emit(id, center, radius, gold)
+	return result
+
+
+## Second hits of Vitriolic Sphere waiting now (tests).
+func later_hits_waiting() -> int:
+	return _later_hits.size()
+
+
+func _advance_later_hits(delta: float) -> void:
+	var done: Array[Dictionary] = []
+	for later: Dictionary in _later_hits:
+		later["left"] = float(later["left"]) - delta
+		if float(later["left"]) > Enemy.TIME_EPSILON:
+			continue
+		done.append(later)
+		for target: Variant in later["enemies"]:
+			if is_instance_valid(target) and not (target as Enemy).is_dead():
+				(target as Enemy).take_damage(later["amount"], later["crit"], Enemy.HitStyle.NORMAL, "vitriolic_sphere")
+		var gold: bool = later["gold"]
+		var color: Color = natural_20_effect_color if gold else DAMAGE_COLORS["acid"]
+		_ring(later["center"], float(later["radius"]) * 0.6, later["radius"], color, false, wave_seconds, gold)
+	for later: Dictionary in done:
+		_later_hits.erase(later)
+
+
+## Blast look of an area spell (as Fireball's): a filled circle and its ring; a natural 20 — gold and
+## a bigger outer ring.
+func _blast_rings(center: Vector2, radius: float, color: Color, gold: bool) -> void:
+	var grow: float = blast_grow_seconds
+	var hold: float = blast_grow_seconds + blast_whole_seconds
+	_ring(center, radius * wave_start, radius, Color(color, blast_fill_alpha), true, blast_seconds, gold, grow, hold)
+	_ring(center, radius * wave_start, radius, color, false, blast_seconds, gold, grow, hold)
+	if gold:
+		_ring(center, radius, radius * natural_20_blast_scale, natural_20_blast_color, false, blast_seconds * 1.3, true)
+
+
 ## Misty Step (prototype.md §4): teleport by teleport_px in the moving direction
 ## (standing — the last one), a short trail at the start point, no roll.
 func misty_step() -> void:
@@ -764,8 +1200,8 @@ func misty_step() -> void:
 
 func _start_roll(id: String) -> void:
 	_pending = {"spell_id": id, "face": Dice.d20(), "mode": dice_mode, "left": roll_seconds}
-	if id == "fireball" or id == "lightning_bolt":
-		var target: Enemy = fireball_target(hero.global_position) if id == "fireball" \
+	if AREA_SPELLS.has(id) or id == "lightning_bolt":
+		var target: Enemy = area_target(id, hero.global_position) if AREA_SPELLS.has(id) \
 			else bolt_target(hero.global_position)
 		_pending["point"] = target.global_position if target != null else hero.global_position
 	_die.start()

@@ -105,5 +105,26 @@ SPELL_BURNING_HANDS_ROLE,"Fire ahead: a cone where you run","Огонь впер
 SPELL_FIREBALL_ROLE,Blast the densest crowd,Взрыв в самой плотной толпе
 SPELL_LIGHTNING_BOLT_ROLE,"A long line through the nearest enemy","Длинная линия через ближайшего врага"
 UI_SPELL_CHOICE_TITLE,Level %d! Choose the spell for button %d,Уровень %d! Выберите заклинание для кнопки %d
-UI_SPELL_CHOICE_HINT,Click a card or press 1 / 2,Нажмите на карточку или 1 / 2
+UI_SPELL_CHOICE_HINT,Click a card or press 1–%d,Нажмите на карточку или 1–%d
 UI_REWARD_SPELL,%s learned,%s: изучено
+SPELL_CHROMATIC_ORB_NAME,Chromatic Orb,Цветной шар
+SPELL_ICE_KNIFE_NAME,Ice Knife,Ледяной кинжал
+SPELL_GREASE_NAME,Grease,Скольжение
+SPELL_ICE_STORM_NAME,Ice Storm,Ледяная буря
+SPELL_VITRIOLIC_SPHERE_NAME,Vitriolic Sphere,Едкая сфера
+SPELL_CHROMATIC_ORB_DESC,"An orb of the element you chose; on a double it leaps to the next enemy.","Шар выбранной стихии; на дубле кубиков прыгает на следующего врага."
+SPELL_ICE_KNIFE_DESC,A shard of ice hits the nearest enemy and bursts with cold around it.,"Ледяной осколок бьёт ближайшего врага и взрывается холодом вокруг."
+SPELL_GREASE_DESC,"A slick puddle under the crowd: enemies fall and crawl.","Скользкая лужа под толпой: враги падают и ползут."
+SPELL_ICE_STORM_DESC,Hail crushes a crowd and leaves icy ground that slows.,"Град бьёт толпу и оставляет лёд, на котором враги вязнут."
+SPELL_VITRIOLIC_SPHERE_DESC,"A sphere of acid bursts on a crowd, and burns again a second later.","Сфера кислоты взрывается в толпе и разъедает ещё раз через секунду."
+SPELL_CHROMATIC_ORB_ROLE,"One target, your element; doubles on the dice — it leaps","Одна цель, своя стихия; дубль на кубиках — прыжок"
+SPELL_ICE_KNIFE_ROLE,"Hits the nearest enemy, cold bursts around it","Бьёт ближайшего, холод взрывается вокруг"
+SPELL_GREASE_ROLE,"No damage: the crowd falls and crawls","Без урона: толпа падает и ползёт"
+SPELL_ICE_STORM_ROLE,"Cold: hail on a crowd, the ground slows them","Холод: град по толпе, на льду враги вязнут"
+SPELL_VITRIOLIC_SPHERE_ROLE,"Acid: a burst, then a second bite on those who failed","Кислота: взрыв, а провалившим — второй удар"
+ELEMENT_FIRE_NAME,Fire,Огонь
+ELEMENT_COLD_NAME,Cold,Холод
+ELEMENT_LIGHTNING_NAME,Lightning,Молния
+ELEMENT_ACID_NAME,Acid,Кислота
+UI_CAST_UNKNOWN,?,?
+UI_SPELL_CHOICE_ELEMENT_HINT,orb element: click an icon or ← / →,стихия шара: нажмите на значок или ← / →
