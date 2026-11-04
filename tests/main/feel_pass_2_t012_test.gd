@@ -22,6 +22,7 @@ const MEDIUM: Array[StringName] = [
 ]
 const LOUD: Array[StringName] = [
 	&"natural_20", &"fireball", &"ogre_spawn", &"boss_spawn", &"victory", &"hero_death",
+	&"retribution",  # T-017: Retributive Strike is loud
 ]
 
 var _volume_before: float = 0.0
