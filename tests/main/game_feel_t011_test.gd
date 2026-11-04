@@ -17,6 +17,7 @@ const EVENTS: Array[StringName] = [
 	&"enemy_death", &"hero_hurt", &"gem_pickup", &"level_up", &"cast_roll", &"teleport",
 	&"natural_20", &"thunderwave", &"fireball", &"dm_roll", &"ogre_spawn", &"boss_spawn",
 	&"victory", &"hero_death",
+	&"lightning_bolt", &"item_crumble",  # T-016: the wand
 ]
 ## Away from the origin: bodies of earlier tests may sit there until freed.
 const O: Vector2 = Vector2(7000.0, 7000.0)
