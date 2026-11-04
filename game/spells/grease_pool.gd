@@ -27,8 +27,9 @@ var edge_color: Color = Color(0.95, 0.85, 0.45, 0.6)
 var fade_seconds: float = 0.5
 
 var _left: float = 0.0
-## Enemies on the puddle → seconds until their next save.
-var _next_save: Dictionary[Enemy, float] = {}
+## Enemies on the puddle: instance id → seconds until their next save. Keyed by id, not by the
+## Enemy: a typed key cannot hold (or erase) an enemy that died on the puddle (found by the T-019 bot).
+var _next_save: Dictionary[int, float] = {}
 
 
 func _ready() -> void:
@@ -89,16 +90,16 @@ func advance(delta: float) -> Array[Dictionary]:
 	if _left <= 0.0:
 		return result
 	_left -= delta
-	var inside: Array[Enemy] = enemies_inside()
-	for key: Variant in _next_save.keys():
-		if not is_instance_valid(key) or not inside.has(key):
-			_next_save.erase(key)  # left the puddle (or died): entering again is a new save
-	for enemy: Enemy in inside:
-		var wait: float = _next_save.get(enemy, 0.0) - (delta if _next_save.has(enemy) else 0.0)
+	# Only the enemies on the puddle now are kept: who left (or died) saves again on entering.
+	var waits: Dictionary[int, float] = {}
+	for enemy: Enemy in enemies_inside():
+		var id: int = enemy.get_instance_id()
+		var wait: float = _next_save[id] - delta if _next_save.has(id) else 0.0
 		if wait <= TIME_EPSILON:
 			result.append(_save(enemy))
 			wait += save_every
-		_next_save[enemy] = wait
+		waits[id] = wait
+	_next_save = waits
 	if fade_seconds > 0.0 and _left < fade_seconds:
 		queue_redraw()
 	if _left <= TIME_EPSILON:
