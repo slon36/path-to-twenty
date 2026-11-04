@@ -26,6 +26,9 @@ extends Node2D
 ## A Fate crit on 16–19 is purple (die, a short purple wave around the hero, fate_crit) — no slow
 ## motion, no grey world; gold and the slow motion stay with the natural 20 only (D-033).
 ## Auto attacks are not touched: they crit only on a natural 20 (DamageDice.roll_hit).
+## T-015: the hero's effects are more transparent than enemy warnings (player_effect_alpha; the gold
+## natural 20 effects stay as they are, D-033); the Fireball blast reaches full size in
+## blast_grow_seconds and stays whole for blast_whole_seconds before it fades.
 
 signal spell_cast(spell_id: String)
 ## A cast did not happen: button 0..2 and the reason (Result).
@@ -90,7 +93,12 @@ static var dice_mode: DiceMode = DiceMode.UP_ONLY
 @export var trail_color: Color = Color(0.75, 0.85, 1.0, 0.55)
 ## Fireball explosion looks (T-007): time, fill opacity; on a natural 20 an extra outer ring
 ## grows to natural_20_blast_scale × radius («взрыв крупнее»; the damage radius stays the same).
-@export var blast_seconds: float = 0.45
+@export var blast_seconds: float = 0.55
+## T-015 step 1и: the whole blast circle is visible for 0.3 s.
+@export var blast_grow_seconds: float = 0.08
+@export var blast_whole_seconds: float = 0.3
+## Opacity of the hero's own effects (T-015 step 2: threats read better than our spells).
+@export var player_effect_alpha: float = 0.7
 @export var blast_fill_alpha: float = 0.5
 @export var natural_20_blast_scale: float = 1.5
 @export var natural_20_blast_color: Color = Color(1.0, 0.95, 0.6, 0.9)
@@ -485,8 +493,10 @@ func fireball(face: int, mode: DiceMode, center: Vector2) -> Array[Dictionary]:
 		enemy.take_damage(dealt, doubles_dice(face), Enemy.HitStyle.NORMAL, id)
 	var gold: bool = Dice.is_nat20(face)
 	var color: Color = natural_20_effect_color if gold else DAMAGE_COLORS.get(row["damage_type"], Color.WHITE)
-	_ring(center, radius * wave_start, radius, Color(color, blast_fill_alpha), true, blast_seconds, gold)
-	_ring(center, radius * wave_start, radius, color, false, blast_seconds, gold)
+	var grow: float = blast_grow_seconds
+	var hold: float = blast_grow_seconds + blast_whole_seconds
+	_ring(center, radius * wave_start, radius, Color(color, blast_fill_alpha), true, blast_seconds, gold, grow, hold)
+	_ring(center, radius * wave_start, radius, color, false, blast_seconds, gold, grow, hold)
 	if gold:
 		_ring(center, radius, radius * natural_20_blast_scale, natural_20_blast_color, false, blast_seconds * 1.3, true)
 	exploded.emit(center, radius, gold)
@@ -547,14 +557,19 @@ func _effects_node(gold: bool) -> Node:
 	return effects
 
 
-func _ring(center: Vector2, from: float, to: float, color: Color, filled: bool, seconds: float, gold: bool = false) -> void:
+## A ring effect; grow / fade_from — FadeRing.grow_seconds / fade_from (T-015). The hero's effects
+## get player_effect_alpha, the gold ones of a natural 20 do not.
+func _ring(center: Vector2, from: float, to: float, color: Color, filled: bool, seconds: float,
+		gold: bool = false, grow: float = -1.0, fade_from: float = 0.0) -> void:
 	var parent: Node = _effects_node(gold)
 	if parent == null:
 		return
 	var ring: FadeRing = FadeRing.new()
 	ring.radius_from = from
 	ring.radius_to = to
-	ring.color = color
+	ring.color = color if gold else Color(color, color.a * player_effect_alpha)
+	ring.grow_seconds = grow
+	ring.fade_from = fade_from
 	ring.filled = filled
 	ring.duration = seconds
 	parent.add_child(ring)

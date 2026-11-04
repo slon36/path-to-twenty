@@ -6,10 +6,11 @@ extends Node2D
 ## and frees itself. The bends come from Dice.looks_float_range (looks only: no run rolls).
 
 @export var duration: float = 0.18
-@export var color: Color = Color(0.75, 0.9, 1.0)
+## T-015: the hero's effects are more transparent than enemy warnings (alpha 0.7).
+@export var color: Color = Color(0.75, 0.9, 1.0, 0.7)
 @export var width: float = 3.0
 ## Pale core line over the arc (looks: «молния»).
-@export var core_color: Color = Color(1.0, 1.0, 1.0, 0.9)
+@export var core_color: Color = Color(1.0, 1.0, 1.0, 0.65)
 @export var core_width: float = 1.2
 ## Straight pieces per arc and how far a bend goes sideways, share of the arc length.
 @export var segments: int = 6

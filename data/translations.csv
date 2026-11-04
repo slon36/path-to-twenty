@@ -79,3 +79,7 @@ SUBCLASS_FATE_DESC,"Bend the fate of the die: crit on 16–20, a crit returns th
 UI_SUBCLASS_TITLE,Level %d! Choose your subclass,Уровень %d! Выберите подкласс
 UI_SUBCLASS_HINT,Click a card or press 1 / 2,Нажмите на карточку или 1 / 2
 UI_REWARD_FATE,"subclass Fate (casts crit on %d–20, a crit returns the slot)","подкласс Судьба (касты критуют на %d–20, крит возвращает ячейку)"
+UI_HINT_SHAKE,F6 — screen shake on / off,F6 — тряска экрана вкл / выкл
+UI_SHAKE_CHANGED,Screen shake: %s,Тряска экрана: %s
+UI_SHAKE_ON,on,вкл
+UI_SHAKE_OFF,off,выкл

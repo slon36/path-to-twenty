@@ -5,6 +5,8 @@ extends Enemy
 ## (the warning), then rushes along that line at charge_speed for charge_seconds; the line does
 ## not follow the hero, so a moving hero can step aside. A charge hits the hero once for the
 ## damage column (6). While charging it passes through other enemies (mask: hero only).
+## T-015: the warning is a ThreatWarning lane as wide as the ogre (red fill, red edge, dark
+## contour), drawn above the hero's spell effects so it reads on any background.
 
 enum State { CHASE, WARNING, CHARGE }
 
@@ -16,7 +18,6 @@ enum State { CHASE, WARNING, CHARGE }
 @export var charge_speed: float = 600.0
 @export var charge_seconds: float = 0.5
 @export var warning_color: Color = Color(1.0, 0.15, 0.1, 0.85)
-@export var warning_width: float = 6.0
 
 var state: State = State.CHASE
 ## Unit direction of the current warning / rush (locked when the warning starts).
@@ -25,20 +26,21 @@ var charge_direction: Vector2 = Vector2.RIGHT
 var _state_left: float = 0.0
 var _charge_hit: bool = false
 var _chase_mask: int = 0
+var _warning: ThreatWarning = null
 
 
 func _ready() -> void:
 	_chase_mask = collision_mask
 	_state_left = chase_seconds()
+	_warning = ThreatWarning.new()
+	_warning.name = "Warning"
+	_warning.edge_color = warning_color
+	add_child(_warning)
 
 
-func _draw() -> void:
-	if state == State.WARNING:
-		var from: Vector2 = charge_direction * radius
-		var to: Vector2 = charge_direction * (radius + charge_length())
-		draw_line(from, to, warning_color, warning_width, true)
-		draw_circle(to, warning_width, warning_color)
-	super._draw()
+## The warning lane (T-015; tests and screenshots).
+func warning() -> ThreatWarning:
+	return _warning
 
 
 ## Rush length, px (600 × 0.5 = 300).
@@ -81,6 +83,8 @@ func start_warning() -> void:
 	_state_left = warning_seconds
 	if is_instance_valid(target) and not target.global_position.is_equal_approx(global_position):
 		charge_direction = (target.global_position - global_position).normalized()
+	if _warning != null:
+		_warning.show_lane(charge_direction, radius, charge_length(), radius)
 	queue_redraw()
 
 
@@ -89,6 +93,8 @@ func start_charge() -> void:
 	_state_left = charge_seconds
 	_charge_hit = false
 	collision_mask = 1  # only the hero: the rush goes through the crowd
+	if _warning != null:
+		_warning.visible = false
 	queue_redraw()
 
 

@@ -13,6 +13,8 @@ extends CanvasLayer
 ## shader); the dice mode notice has its own label only (it no longer writes into the elite plaque).
 ## T-013: subclass choice on level 3 (SubclassPanel) and the icon of the chosen subclass left of
 ## «Lv. N» (SubclassBadge).
+## T-015: F6 «Screen shake: on / off» uses the same notice label as the dice mode (the last
+## setting changed is shown); the hints list F6.
 
 signal play_again_pressed
 
@@ -35,6 +37,9 @@ var _survived_seconds: float = 0.0
 var _level: int = 1
 var _dice_mode: ManualCaster.DiceMode = ManualCaster.DiceMode.UP_ONLY
 var _dice_mode_left: float = 0.0
+## Setting the notice label shows now: "dice" (F2) or "shake" (F6).
+var _notice: String = "dice"
+var _shake_enabled: bool = true
 var _flash_left: float = 0.0
 var _hurt_edges_left: float = 0.0
 var _elite_left: float = 0.0
@@ -145,9 +150,28 @@ func is_game_over_shown() -> bool:
 ## Shows «Cast die: only up» / «both ways» for dice_mode_seconds (F2, T-006).
 func show_dice_mode(mode: ManualCaster.DiceMode) -> void:
 	_dice_mode = mode
+	_notice = "dice"
 	_dice_mode_left = dice_mode_seconds
-	_dice_mode_label.text = dice_mode_text()
+	_dice_mode_label.text = notice_text()
 	_dice_mode_label.visible = true
+
+
+## Shows «Screen shake: on» / «off» for dice_mode_seconds (F6, T-015).
+func show_shake_setting(enabled: bool) -> void:
+	_shake_enabled = enabled
+	_notice = "shake"
+	_dice_mode_left = dice_mode_seconds
+	_dice_mode_label.text = notice_text()
+	_dice_mode_label.visible = true
+
+
+func shake_setting_text() -> String:
+	return tr("UI_SHAKE_CHANGED") % tr("UI_SHAKE_ON" if _shake_enabled else "UI_SHAKE_OFF")
+
+
+## Text of the settings notice now (dice mode or shake).
+func notice_text() -> String:
+	return shake_setting_text() if _notice == "shake" else dice_mode_text()
 
 
 func dice_mode_text() -> String:
@@ -266,14 +290,14 @@ func hp_text() -> String:
 
 func _update_texts() -> void:
 	_title_label.text = tr("GAME_TITLE")
-	_hint_label.text = tr("UI_HINT_MOVE") + "\n" + tr("UI_HINT_LANGUAGE") + "\n" + tr("UI_HINT_DICE_MODE")
+	_hint_label.text = tr("UI_HINT_MOVE") + "\n" + tr("UI_HINT_LANGUAGE") + "\n" + tr("UI_HINT_DICE_MODE") + "\n" + tr("UI_HINT_SHAKE")
 	_hp_label.text = hp_text()
 	_level_label.text = level_text()
 	_game_over_label.text = tr("UI_GAME_OVER")
 	_survived_label.text = tr("UI_TIME_SURVIVED") % format_time(_survived_seconds)
 	_play_again_button.text = tr("UI_PLAY_AGAIN")
 	_play_again_hint.text = tr("UI_HINT_PLAY_AGAIN")
-	_dice_mode_label.text = dice_mode_text()
+	_dice_mode_label.text = notice_text()
 	_boss_label.text = tr("UI_BOSS_INCOMING")
 	_victory_label.text = tr("UI_VICTORY")
 	_run_time_label.text = tr("UI_RUN_TIME") % format_time(_victory_seconds)

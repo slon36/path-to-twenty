@@ -9,7 +9,8 @@ extends GPUParticles2D
 ## Particles of a burst; bigger enemies get more (стартовое, looks).
 @export var base_amount: int = 14
 @export var amount_per_radius_px: float = 0.5
-@export var burst_seconds: float = 0.35
+## T-015 step 1в: particles live at most 0.3 s.
+@export var burst_seconds: float = 0.3
 @export var speed_min: float = 90.0
 @export var speed_max: float = 260.0
 ## Dot size, px (the texture is a soft 16 px dot).

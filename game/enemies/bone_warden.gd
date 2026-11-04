@@ -12,6 +12,8 @@ extends Enemy
 ## The boss does not add its minions to the tree itself: it asks with minion_summoned, and the
 ## Spawner adopts them (alive list, stop, signals).
 ## The boss is immovable: Thunderwave does not push it (prototype.md §6, after T-010; T-011).
+## T-015: the slam warning is a ThreatWarning circle (fill, red edge, dark contour) drawn above
+## the hero's spell effects.
 
 ## A minion (totem or rat) should appear at a point; the Spawner adds it to the world.
 signal minion_summoned(minion: Enemy, at: Vector2)
@@ -66,6 +68,7 @@ var _window_left: float = 0.0
 var _state_left: float = 0.0
 var _summon_left: float = 0.0
 var _age: float = 0.0
+var _warning: ThreatWarning = null
 
 
 func _init() -> void:
@@ -76,6 +79,16 @@ func _init() -> void:
 func _ready() -> void:
 	_state_left = slam_chase_seconds()
 	_summon_left = summon_interval
+	_warning = ThreatWarning.new()
+	_warning.name = "Warning"
+	_warning.fill_color = warning_color
+	_warning.edge_color = warning_edge_color
+	add_child(_warning)
+
+
+## The slam warning circle (T-015; tests and screenshots).
+func warning() -> ThreatWarning:
+	return _warning
 
 
 func _physics_process(delta: float) -> void:
@@ -90,9 +103,6 @@ func _physics_process(delta: float) -> void:
 
 
 func _draw() -> void:
-	if state == State.SLAM_WARNING:
-		draw_circle(Vector2.ZERO, slam_radius, warning_color)
-		draw_arc(Vector2.ZERO, slam_radius, 0.0, TAU, 64, warning_edge_color, 4.0, true)
 	if is_shielded():
 		var glow: float = 0.65 + 0.35 * sin(_age * 5.0)
 		var ring: float = radius + shield_gap
@@ -134,6 +144,8 @@ func move(delta: float) -> void:
 func start_slam_warning() -> void:
 	state = State.SLAM_WARNING
 	_state_left = slam_warning_seconds
+	if _warning != null:
+		_warning.show_circle(slam_radius)
 	queue_redraw()
 
 
@@ -143,6 +155,8 @@ func slam() -> int:
 	state = State.CHASE
 	_state_left = slam_chase_seconds()
 	slams_done += 1
+	if _warning != null:
+		_warning.visible = false
 	queue_redraw()
 	if not is_instance_valid(target) or not in_slam_area(target.global_position):
 		return 0
