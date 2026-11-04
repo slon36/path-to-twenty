@@ -18,7 +18,7 @@ const O: Vector2 = Vector2(9000.0, -9000.0)
 const QUIET: Array[StringName] = [&"enemy_death", &"gem_pickup", &"hero_hurt"]
 ## T-016: the wand's Lightning Bolt is medium («средний уровень»), so is its crumbling.
 const MEDIUM: Array[StringName] = [
-	&"cast_roll", &"thunderwave", &"teleport", &"level_up", &"dm_roll", &"lightning_bolt", &"item_crumble",
+	&"cast_roll", &"thunderwave", &"teleport", &"level_up", &"dm_roll", &"lightning_bolt", &"item_crumble", &"burning_hands",
 ]
 const LOUD: Array[StringName] = [
 	&"natural_20", &"fireball", &"ogre_spawn", &"boss_spawn", &"victory", &"hero_death",
@@ -45,6 +45,7 @@ func after_test() -> void:
 func _main() -> Node2D:
 	var main: Node2D = auto_free(MAIN_SCENE.instantiate()) as Node2D
 	add_child(main)
+	(main.get_node("Hud") as Hud).spell_choice_panel.choose(0)  # T-018: start choice of button 1
 	(main.get_node("Spawner") as Spawner).stop()
 	return main
 

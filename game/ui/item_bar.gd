@@ -74,7 +74,7 @@ func rebuild() -> void:
 		_rows.clear()
 		for id: String in _items.held():
 			_build_row(id)
-	visible = not _rows.is_empty()
+	visible = HeroItems.enabled() and not _rows.is_empty()  # T-018: no item column while items are off
 	refresh()
 
 

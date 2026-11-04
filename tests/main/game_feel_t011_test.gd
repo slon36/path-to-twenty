@@ -18,6 +18,7 @@ const EVENTS: Array[StringName] = [
 	&"natural_20", &"thunderwave", &"fireball", &"dm_roll", &"ogre_spawn", &"boss_spawn",
 	&"victory", &"hero_death",
 	&"lightning_bolt", &"item_crumble",  # T-016: the wand
+	&"burning_hands",  # T-018
 ]
 ## Away from the origin: bodies of earlier tests may sit there until freed.
 const O: Vector2 = Vector2(7000.0, 7000.0)
@@ -39,6 +40,7 @@ func after_test() -> void:
 func _main(stop_spawner: bool = true) -> Node2D:
 	var main: Node2D = auto_free(MAIN_SCENE.instantiate()) as Node2D
 	add_child(main)
+	(main.get_node("Hud") as Hud).spell_choice_panel.choose(0)  # T-018: start choice of button 1
 	if stop_spawner:
 		(main.get_node("Spawner") as Spawner).stop()
 	return main

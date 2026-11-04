@@ -67,7 +67,8 @@ func test_special_rewards_on_levels_3_4_5() -> void:
 	assert_str(rewards_by_level[4][0]["key"]).is_equal("UI_REWARD_ASI")
 	assert_array(rewards_by_level[4][0]["args"]).is_equal([2, 14])  # «Интеллект +2, Сл 14»
 	assert_str(rewards_by_level[5][0]["key"]).is_equal("UI_REWARD_CANTRIPS")
-	assert_str(rewards_by_level[5][1]["key"]).is_equal("UI_REWARD_FIREBALL")
+	# T-018: the spell of button 3 is chosen on level 5 (main scene) — no automatic Fireball line.
+	assert_int(rewards_by_level[5].size()).is_equal(1)
 	assert_bool(player.fireball_learned).is_true()
 
 

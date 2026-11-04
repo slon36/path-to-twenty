@@ -96,3 +96,14 @@ UI_ITEM_HINT,Click a card or press 1 / 2,Нажмите на карточку и
 UI_ITEM_BOTH_HINT,Click a card or press 1 / 2 to take both,"Нажмите на карточку или 1 / 2, чтобы взять оба"
 UI_ITEM_CHARGES,Charges: %d / %d,Заряды: %d / %d
 UI_HINT_ITEM,4 — use item,4 — использовать предмет
+SPELL_BURNING_HANDS_NAME,Burning Hands,Огненные ладони
+SPELL_LIGHTNING_BOLT_NAME,Lightning Bolt,Молния
+SPELL_BURNING_HANDS_DESC,A fan of flame burns enemies in front of you.,Веер пламени сжигает врагов перед вами.
+SPELL_LIGHTNING_BOLT_DESC,A bolt of lightning strikes every enemy along a long line.,Молния бьёт всех врагов на длинной линии.
+SPELL_THUNDERWAVE_ROLE,Thunder all around: hits and pushes enemies away,Гром вокруг: бьёт и отбрасывает врагов
+SPELL_BURNING_HANDS_ROLE,"Fire ahead: a cone where you run","Огонь вперёд: конус туда, куда бежишь"
+SPELL_FIREBALL_ROLE,Blast the densest crowd,Взрыв в самой плотной толпе
+SPELL_LIGHTNING_BOLT_ROLE,"A long line through the nearest enemy","Длинная линия через ближайшего врага"
+UI_SPELL_CHOICE_TITLE,Level %d! Choose the spell for button %d,Уровень %d! Выберите заклинание для кнопки %d
+UI_SPELL_CHOICE_HINT,Click a card or press 1 / 2,Нажмите на карточку или 1 / 2
+UI_REWARD_SPELL,%s learned,%s: изучено

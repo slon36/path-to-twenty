@@ -280,6 +280,7 @@ func test_face_20_is_inspiration() -> void:
 func test_golden_hour_doubles_crystal_xp() -> void:
 	var main: Node2D = auto_free(MAIN_SCENE.instantiate()) as Node2D
 	add_child(main)
+	(main.get_node("Hud") as Hud).spell_choice_panel.choose(0)  # T-018: start choice of button 1
 	var roll: DmRoll = main.get_node("DmRoll") as DmRoll
 	assert_int(main.drop_xp_gem(Vector2.ZERO, 3).amount).is_equal(3)
 	roll.start_event("golden_hour")
@@ -293,6 +294,7 @@ func test_golden_hour_doubles_crystal_xp() -> void:
 func test_golden_hour_crystal_gives_double_xp() -> void:
 	var main: Node2D = auto_free(MAIN_SCENE.instantiate()) as Node2D
 	add_child(main)
+	(main.get_node("Hud") as Hud).spell_choice_panel.choose(0)  # T-018: start choice of button 1
 	var player: Player = main.get_node("Player") as Player
 	(main.get_node("DmRoll") as DmRoll).start_event("golden_hour")
 	var before: int = player.experience.total
@@ -329,6 +331,7 @@ func test_plaque_spins_then_shows_event_and_bar() -> void:
 	TranslationServer.set_locale("en")
 	var main: Node2D = auto_free(MAIN_SCENE.instantiate()) as Node2D
 	add_child(main)
+	(main.get_node("Hud") as Hud).spell_choice_panel.choose(0)  # T-018: start choice of button 1
 	var spawner: Spawner = main.get_node("Spawner") as Spawner
 	var roll: DmRoll = main.get_node("DmRoll") as DmRoll
 	var banner: DmRollBanner = (main.get_node("Hud") as Hud).dm_roll_banner
@@ -363,6 +366,7 @@ func test_plaque_spins_then_shows_event_and_bar() -> void:
 func test_plaque_instant_event_hides_after_hold() -> void:
 	var main: Node2D = auto_free(MAIN_SCENE.instantiate()) as Node2D
 	add_child(main)
+	(main.get_node("Hud") as Hud).spell_choice_panel.choose(0)  # T-018: start choice of button 1
 	var roll: DmRoll = main.get_node("DmRoll") as DmRoll
 	var banner: DmRollBanner = (main.get_node("Hud") as Hud).dm_roll_banner
 	roll.start_event("inspiration", 20)

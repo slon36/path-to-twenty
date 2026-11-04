@@ -7,3 +7,5 @@ scorching_ray,Scorching Ray,Палящий луч,wizard,2,evocation,auto,0,4.0,
 thunderwave,Thunderwave,Волна грома,wizard,1,evocation,manual,1,0,2d8,thunder,circle,120,CON,,,Burning + Thunderwave → огненная волна +2d6 огнём,SRD,"prototype.md, стартовое",в прототипе,knockback_px=150;synergy_burning_dice=2d6
 misty_step,Misty Step,Туманный шаг,wizard,2,conjuration,manual,1,0,,,point,0,none,,,,SRD,"prototype.md, стартовое",в прототипе,teleport_px=200
 fireball,Fireball,Огненный шар,wizard,3,evocation,manual,1,0,8d6,fire,circle,150,DEX,,,,SRD,"prototype.md, стартовое",в прототипе,target_range_px=500;travel_s=0.25
+burning_hands,Burning Hands,Огненные ладони,wizard,1,evocation,manual,1,0,3d6,fire,cone,112,DEX,,,,SRD,"SRD 5.2.1, prototype.md §4b",в прототипе,cone_width_ratio=1
+lightning_bolt,Lightning Bolt,Молния,wizard,3,evocation,manual,1,0,8d6,lightning,line,0,DEX,,,,SRD,"SRD 5.2.1, prototype.md §4b",в прототипе,line_length_px=750;line_width_px=38

@@ -92,9 +92,13 @@ static func describe(card: Dictionary, caster: SpellCaster) -> Dictionary:
 
 
 ## «Received: …» line of one special reward ({"key", "args"} from Player.leveled_up).
+## T-018: "tr_args": true — the args are translation keys (a spell name), translated here.
 static func reward_line(reward: Dictionary) -> String:
 	var text: String = _t(reward["key"])
-	var args: Array = reward.get("args", [])
+	var args: Array = reward.get("args", []).duplicate()
+	if reward.get("tr_args", false):
+		for i: int in args.size():
+			args[i] = _t(str(args[i]))
 	if not args.is_empty():
 		text = text % args
 	return _t("UI_REWARD_RECEIVED") % text
