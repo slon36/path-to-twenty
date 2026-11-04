@@ -83,3 +83,16 @@ UI_HINT_SHAKE,F6 — screen shake on / off,F6 — тряска экрана вк
 UI_SHAKE_CHANGED,Screen shake: %s,Тряска экрана: %s
 UI_SHAKE_ON,on,вкл
 UI_SHAKE_OFF,off,выкл
+ITEM_WAND_OF_LIGHTNING_BOLTS_NAME,Wand of Lightning Bolts,Палочка молний
+ITEM_WAND_OF_LIGHTNING_BOLTS_DESC,Lightning along a line,Молния по линии
+ITEM_STAFF_OF_POWER_NAME,Staff of Power,Посох силы
+ITEM_STAFF_OF_POWER_DESC,Protection and a blast,Защита и взрыв
+UI_IDENTIFY_TITLE,Identify,Опознание
+UI_IDENTIFY_ROLL,d20 %d + INT %d = %d vs DC %d,d20 %d + ИНТ %d = %d против Сл %d
+UI_IDENTIFY_HALF,Barely identified: half the charges,Опознано с трудом: половина зарядов
+UI_IDENTIFY_FULL,Identified: choose an item,Опознано: выберите предмет
+UI_IDENTIFY_BOTH,Both items are yours!,Оба предмета ваши!
+UI_ITEM_HINT,Click a card or press 1 / 2,Нажмите на карточку или 1 / 2
+UI_ITEM_BOTH_HINT,Click a card or press 1 / 2 to take both,"Нажмите на карточку или 1 / 2, чтобы взять оба"
+UI_ITEM_CHARGES,Charges: %d / %d,Заряды: %d / %d
+UI_HINT_ITEM,4 — use item,4 — использовать предмет
