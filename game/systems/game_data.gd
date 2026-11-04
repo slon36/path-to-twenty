@@ -2,6 +2,7 @@ extends Node
 ## Loads content tables data/spells.csv and data/enemies.csv into dictionaries by id (T-002);
 ## T-009: and data/dm_rolls.csv (DM Roll events; its effect column is parsed like params).
 ## T-013: and data/subclasses.csv (subclasses of level 3, D-034; effect_params parsed like params).
+## T-016: and data/items.csv (magic items of the ogre chest, D-039; params parsed like spells).
 ## Registered as autoload "Data" (T-004; no class_name, conventions.md §4), loaded once at start.
 ## Columns — docs/templates.md («Заклинание», «Враг»). Values are kept as strings;
 ## the systems that use them convert numbers themselves. Exception: the spell column params
@@ -12,6 +13,7 @@ const SPELLS_PATH: String = "res://data/spells.csv"
 const ENEMIES_PATH: String = "res://data/enemies.csv"
 const DM_ROLLS_PATH: String = "res://data/dm_rolls.csv"
 const SUBCLASSES_PATH: String = "res://data/subclasses.csv"
+const ITEMS_PATH: String = "res://data/items.csv"
 
 const SPELL_COLUMNS: PackedStringArray = [
 	"id", "name_en", "name_ru", "class", "circle", "school", "trigger", "slot_cost",
@@ -27,6 +29,11 @@ const ENEMY_COLUMNS: PackedStringArray = [
 const DM_ROLL_COLUMNS: PackedStringArray = ["face_from", "face_to", "id", "effect", "duration_s", "tone"]
 ## Subclasses (T-013, templates.md «Подкласс»): name and text — keys SUBCLASS_<ID>_NAME / _DESC.
 const SUBCLASS_COLUMNS: PackedStringArray = ["id", "effect_params"]
+## Magic items (T-016, templates.md «Предмет»): name and phrase — keys ITEM_<ID>_NAME / _DESC.
+const ITEM_COLUMNS: PackedStringArray = [
+	"id", "name_en", "name_ru", "rarity", "charges_max", "regain", "key", "damage_dice", "save",
+	"dc", "area_px", "source", "numbers_from", "status", "params",
+]
 
 ## spell id → {column: value}
 var spells: Dictionary[String, Dictionary] = {}
@@ -36,6 +43,8 @@ var enemies: Dictionary[String, Dictionary] = {}
 var dm_rolls: Dictionary[String, Dictionary] = {}
 ## subclass id → {column: value}; effect_params is parsed into a Dictionary, in file order.
 var subclasses: Dictionary[String, Dictionary] = {}
+## item id → {column: value}; params is parsed into a Dictionary, in file order (T-016).
+var items: Dictionary[String, Dictionary] = {}
 
 
 func _init() -> void:
@@ -54,8 +63,11 @@ func load_all() -> bool:
 	subclasses = load_table(SUBCLASSES_PATH, SUBCLASS_COLUMNS)
 	for id: String in subclasses:
 		subclasses[id]["effect_params"] = parse_params(subclasses[id]["effect_params"])
+	items = load_table(ITEMS_PATH, ITEM_COLUMNS)
+	for id: String in items:
+		items[id]["params"] = parse_params(items[id]["params"])
 	return not spells.is_empty() and not enemies.is_empty() and not dm_rolls.is_empty() \
-		and not subclasses.is_empty()
+		and not subclasses.is_empty() and not items.is_empty()
 
 
 ## Parses the params column (templates.md): "projectile_speed=600;homing=true;slow=0.3" →

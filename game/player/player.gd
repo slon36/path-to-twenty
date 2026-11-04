@@ -11,6 +11,7 @@ extends CharacterBody2D
 ## T-013 (D-034): the subclass is chosen on level 3 (the main scene shows the choice) and applied by
 ## choose_subclass from data/subclasses.csv: Ruin — +2 fire and lightning (direct hits); Fate —
 ## manual casts crit on 16–20, a crit gives the slot back, circle 1 slots recharge in 12 s.
+## T-016: magic items of the ogre chest and button 4 — child HeroItems (D-039).
 
 signal health_changed(current: int, maximum: int)
 signal died
@@ -69,11 +70,13 @@ var _hurt_left: float = 0.0
 @onready var experience: Experience = $Experience
 @onready var spell_slots: SpellSlots = $SpellSlots
 @onready var manual_caster: ManualCaster = $ManualCaster
+@onready var items: HeroItems = $Items
 
 
 func _ready() -> void:
 	experience.level_reached.connect(apply_level)
 	manual_caster.setup(self, spell_caster, spell_slots)
+	items.setup(self)
 	reset_health()
 
 
@@ -213,6 +216,11 @@ func choose_subclass(id: String) -> Dictionary:
 ## Proficiency bonus by level (D&D: +2 on 1–4, +3 on 5–8, +4 on 9–12; prototype.md §3).
 static func proficiency_for(hero_level: int) -> int:
 	return 2 + floori((hero_level - 1) / 4.0)
+
+
+## INT modifier now (prototype.md §3: +3, +4 from level 4; the chest identification, T-016).
+func intelligence_modifier() -> int:
+	return ability_modifier(intelligence)
 
 
 ## Ability modifier: 16 → +3, 18 → +4.

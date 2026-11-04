@@ -15,6 +15,8 @@ extends CanvasLayer
 ## «Lv. N» (SubclassBadge).
 ## T-015: F6 «Screen shake: on / off» uses the same notice label as the dice mode (the last
 ## setting changed is shown); the hints list F6.
+## T-016: the ogre chest screen (ItemPanel: identification d20, then the item choice), made in code
+## above the subclass screen; the item column of the CastBar (ItemBar).
 
 signal play_again_pressed
 
@@ -46,6 +48,8 @@ var _elite_left: float = 0.0
 var _boss_left: float = 0.0
 var _victory_seconds: float = 0.0
 var _victory_level: int = 1
+## Ogre chest screen (T-016).
+var item_panel: ItemPanel = null
 
 @onready var _title_label: Label = %TitleLabel
 @onready var _hint_label: Label = %HintLabel
@@ -78,6 +82,10 @@ var _victory_level: int = 1
 
 
 func _ready() -> void:
+	item_panel = ItemPanel.new()
+	item_panel.name = "ItemPanel"
+	add_child(item_panel)
+	move_child(item_panel, subclass_panel.get_index() + 1)
 	_game_over.visible = false
 	_victory.visible = false
 	_play_again_button.pressed.connect(play_again_pressed.emit)
@@ -290,7 +298,7 @@ func hp_text() -> String:
 
 func _update_texts() -> void:
 	_title_label.text = tr("GAME_TITLE")
-	_hint_label.text = tr("UI_HINT_MOVE") + "\n" + tr("UI_HINT_LANGUAGE") + "\n" + tr("UI_HINT_DICE_MODE") + "\n" + tr("UI_HINT_SHAKE")
+	_hint_label.text = tr("UI_HINT_MOVE") + "\n" + tr("UI_HINT_LANGUAGE") + "\n" + tr("UI_HINT_DICE_MODE") + "\n" + tr("UI_HINT_SHAKE") + "\n" + tr("UI_HINT_ITEM")
 	_hp_label.text = hp_text()
 	_level_label.text = level_text()
 	_game_over_label.text = tr("UI_GAME_OVER")

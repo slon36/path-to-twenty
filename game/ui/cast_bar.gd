@@ -6,6 +6,7 @@ extends HBoxContainer
 ## A closed button is dim with «from Lv. 3» (Fireball: «from Lv. 5»; from level 5 it works, T-007).
 ## A failed cast blinks the button red. Texts — translation keys; digits are not words.
 ## T-013: a slot given back by a Fate crit flashes the pips of its circle (and is full again).
+## T-016: the magic items (ItemBar: icon, «4 · name», charges as dots) are the last column.
 
 @export var column_width: float = 260.0
 @export var name_font_size: int = 28
@@ -21,6 +22,8 @@ var _recharge_bars: Array[ProgressBar] = []
 var _panels: Array[PanelContainer] = []
 var _name_labels: Array[Label] = []
 var _status_labels: Array[Label] = []
+## Magic items next to the slots (T-016); the main scene binds it to the hero's HeroItems.
+var item_bar: ItemBar = null
 
 
 func _ready() -> void:
@@ -28,6 +31,8 @@ func _ready() -> void:
 	add_theme_constant_override("separation", 24)
 	for i: int in ManualCaster.BUTTON_SPELLS.size():
 		_build_column(i)
+	item_bar = ItemBar.new()
+	add_child(item_bar)
 	visible = false
 
 

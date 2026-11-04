@@ -16,7 +16,10 @@ const FRAME: float = 1.0 / 60.0
 const O: Vector2 = Vector2(9000.0, -9000.0)
 ## T-012 step 1: which sound has which importance.
 const QUIET: Array[StringName] = [&"enemy_death", &"gem_pickup", &"hero_hurt"]
-const MEDIUM: Array[StringName] = [&"cast_roll", &"thunderwave", &"teleport", &"level_up", &"dm_roll"]
+## T-016: the wand's Lightning Bolt is medium («средний уровень»), so is its crumbling.
+const MEDIUM: Array[StringName] = [
+	&"cast_roll", &"thunderwave", &"teleport", &"level_up", &"dm_roll", &"lightning_bolt", &"item_crumble",
+]
 const LOUD: Array[StringName] = [
 	&"natural_20", &"fireball", &"ogre_spawn", &"boss_spawn", &"victory", &"hero_death",
 ]
