@@ -46,6 +46,12 @@ extends Node2D
 ## of hurt_shake_min_damage or more. Damage numbers get a small looks-only shift, stay off the hero
 ## and are capped at max_damage_numbers (the oldest fade early). A dead enemy sinks (EnemySink),
 ## a crystal sparkles when picked up, a new level shows a ring of light around the hero.
+## T-016 (D-039, prototype.md §4a): the ogre leaves a chest (ItemChest) on Pickups; touching it
+## pauses the game and opens the chest screen (Hud.item_panel): identification d20 + INT vs DC 10,
+## then 1 of 2 items (half charges on 1–5), both and the golden world on a natural 20. The hero's
+## HeroItems use the item on 4; every DM Roll adds wand charges. Bot: takes the chest at once,
+## `--item=wand|power` picks the item (default wand), presses 4 when bot_bolt_min_hits enemies are
+## on the line. Log: «BOT chest roll …», «BOT item …»; the wand damage is the source item_wand.
 
 const LOCALES: PackedStringArray = ["en", "ru"]
 const DAMAGE_NUMBER_SCRIPT: GDScript = preload("res://game/spells/damage_number.gd")
@@ -82,6 +88,8 @@ const LEVEL_TARGET_SECONDS: Dictionary[int, float] = {
 @export var level_ring_color: Color = Color(1.0, 0.95, 0.65, 0.8)
 @export var level_ring_radius: float = 120.0
 @export var level_ring_seconds: float = 0.45
+## Bot (T-016): presses 4 when at least this many enemies are on the wand line.
+@export var bot_bolt_min_hits: int = 3
 ## Sparkle of a picked crystal (T-015 step 1д), looks.
 @export var gem_sparkle_color: Color = Color(0.7, 1.0, 1.0, 0.7)
 @export var gem_sparkle_radius: float = 16.0
@@ -107,6 +115,12 @@ var collect_all: bool = false
 var auto_cast: bool = false
 ## Subclass the bot takes on level 3 (T-013: --subclass=ruin|fate, default ruin).
 var bot_subclass: String = "ruin"
+## Item the bot takes from the chest (T-016: --item=wand|power, default wand).
+var bot_item: String = HeroItems.WAND
+## Result of the chest being identified now (T-016).
+var _chest_result: ItemChest.Identify = ItemChest.Identify.FULL
+## Chests touched while another choice was on screen: their DCs, opened after it (T-016).
+var _chests_waiting: Array[int] = []
 ## The level waiting for the subclass choice before its cards; empty when none.
 var _subclass_entry: Dictionary = {}
 ## Run time the elite came, s, per enemy (bot log).
@@ -155,6 +169,7 @@ func _ready() -> void:
 	collect_all = args.has("--collect-all")
 	bot_subclass = subclass_from_args(args)
 	auto_cast = bot_mode and args.has("--auto-cast")
+	bot_item = item_from_args(args)
 	_player.immortal = immortal
 	run_seed = seed_from_args(args, new_run_seed())
 	Dice.set_seed(run_seed)
@@ -184,6 +199,17 @@ func _ready() -> void:
 	_player.manual_caster.teleported.connect(_on_teleported)
 	_player.hurt.connect(_on_player_hurt)
 	_hud.cast_bar.bind(_player.manual_caster)
+	var items: HeroItems = _player.items
+	items.effects = _effects
+	items.set_gold_layer(_gold_effects)
+	items.bolt_fired.connect(_on_bolt_fired)
+	items.last_charge_roll_started.connect(_on_roll_started)
+	items.last_charge_rolled.connect(_on_last_charge_rolled)
+	items.item_crumbled.connect(_on_item_crumbled)
+	items.natural_20.connect(_on_natural_20)
+	items.charges_regained.connect(_on_charges_regained)
+	_hud.cast_bar.item_bar.bind(items)
+	_hud.item_panel.items_chosen.connect(_on_items_chosen)
 	_dm_roll.spawner = _spawner
 	_dm_roll.slots = _player.spell_slots
 	_dm_roll.rolled.connect(_on_dm_rolled)
@@ -193,8 +219,8 @@ func _ready() -> void:
 		_spawner.skip_to(start_at)
 	_started_at = _spawner.run_time
 	if bot_mode:
-		print("BOT start seed=%d immortal=%s collect_all=%s subclass=%s auto_cast=%s" % [
-			run_seed, str(immortal), str(collect_all), bot_subclass, str(auto_cast),
+		print("BOT start seed=%d immortal=%s collect_all=%s subclass=%s auto_cast=%s item=%s" % [
+			run_seed, str(immortal), str(collect_all), bot_subclass, str(auto_cast), bot_item,
 		])
 
 
@@ -206,6 +232,8 @@ func _process(_delta: float) -> void:
 func _physics_process(_delta: float) -> void:
 	if auto_cast and not get_tree().paused and not is_run_over():
 		bot_auto_cast()
+	if bot_mode and not get_tree().paused and not is_run_over():
+		bot_use_item()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -258,6 +286,31 @@ func bot_auto_cast() -> Array[int]:
 		if caster.try_cast(button) == ManualCaster.Result.CAST:
 			cast.append(button)
 	return cast
+
+
+## Bot (T-016): presses 4 when the wand line has bot_bolt_min_hits enemies or more and the wand
+## is ready. Returns true when it used the wand this frame.
+func bot_use_item() -> bool:
+	var items: HeroItems = _player.items
+	if not items.has_item(HeroItems.WAND) or items.charges(HeroItems.WAND) < 1:
+		return false
+	if items.cooldown_left() > 0.0 or items.is_rolling():
+		return false
+	if items.wand_line_targets(_player.global_position).size() < bot_bolt_min_hits:
+		return false
+	return items.try_use() == HeroItems.Result.USED
+
+
+## --item=wand|power from the user arguments (T-016, bot): the item id, otherwise the wand.
+static func item_from_args(args: PackedStringArray) -> String:
+	const NAMES: Dictionary[String, String] = {"wand": HeroItems.WAND, "power": HeroItems.STAFF}
+	for arg: String in args:
+		if arg.begins_with("--item="):
+			var item_name: String = arg.trim_prefix("--item=")
+			if NAMES.has(item_name):
+				return NAMES[item_name]
+			push_warning("Main: unknown --item '%s', using wand" % item_name)
+	return HeroItems.WAND
 
 
 ## --subclass=ID from the user arguments (T-013, bot): a known subclass id, otherwise "ruin".
@@ -516,7 +569,11 @@ func spawn_death_burst(at: Vector2, color: Color, enemy_radius: float) -> DeathB
 
 
 func is_choosing_level() -> bool:
-	return _hud.level_up_panel.is_open() or _hud.subclass_panel.is_open()
+	return _hud.level_up_panel.is_open() or _hud.subclass_panel.is_open() or _hud.item_panel.is_open()
+
+
+func is_choosing_item() -> bool:
+	return _hud.item_panel.is_open()
 
 
 func is_choosing_subclass() -> bool:
@@ -546,6 +603,9 @@ func _show_next_level() -> void:
 			_hud.level_up_panel.choose.call_deferred(0)
 		return
 	_cards = []
+	if not _chests_waiting.is_empty():
+		_open_chest_now(_chests_waiting.pop_front())
+		return
 	get_tree().paused = false
 
 
@@ -605,6 +665,94 @@ func _on_dm_rolled(face: int, event_id: String) -> void:
 	play_sound(&"dm_roll")
 	if bot_mode:
 		print("BOT dm roll %d %s at %.1f s" % [face, event_id, _spawner.run_time])
+	_player.items.regain_on_dm_roll()
+
+
+# --- Ogre chest and magic items (T-016) -------------------------------------------------------
+
+## Drops the ogre chest at a point (added deferred: enemies die inside physics callbacks).
+## The bot takes it at once (it stands still). Returns it (for tests).
+func drop_chest(at: Vector2) -> ItemChest:
+	var chest: ItemChest = ItemChest.new()
+	chest.target = _player
+	chest.position = at
+	chest.touched.connect(_on_chest_touched)
+	_pickups.add_child.call_deferred(chest)
+	if bot_mode:
+		chest.open.call_deferred()
+	return chest
+
+
+func _on_chest_touched(chest: ItemChest) -> void:
+	open_chest(chest.identify_dc)
+
+
+## The hero opened a chest: pause and identification now, or after the choice on screen.
+func open_chest(dc: int) -> void:
+	if is_run_over():
+		return
+	if is_choosing_level():
+		_chests_waiting.append(dc)
+		return
+	_open_chest_now(dc)
+
+
+func _open_chest_now(dc: int) -> void:
+	var face: int = Dice.d20()
+	var modifier: int = _player.intelligence_modifier()
+	_chest_result = ItemChest.identify(face, modifier, dc)
+	get_tree().paused = true
+	play_sound(&"cast_roll")
+	_hud.item_panel.open(face, modifier, dc, _chest_result, PackedStringArray(Data.items.keys()))
+	if bot_mode:
+		print("BOT chest roll %d result %s at %.1f s" % [
+			face, ItemChest.result_name(_chest_result), _spawner.run_time,
+		])
+		_bot_choose_item.call_deferred()
+
+
+func _bot_choose_item() -> void:
+	var ids: PackedStringArray = PackedStringArray(Data.items.keys())
+	_hud.item_panel.show_choice()
+	_hud.item_panel.choose(maxi(ids.find(bot_item), 0))
+
+
+func _on_items_chosen(ids: PackedStringArray) -> void:
+	var half: bool = _chest_result == ItemChest.Identify.HALF
+	for id: String in ids:
+		var charges: int = _player.items.add_item(id, half)
+		if bot_mode:
+			print("BOT item chosen %s charges %d/%d at %.1f s" % [
+				id, charges, HeroItems.max_charges(id), _spawner.run_time,
+			])
+	_show_next_level()
+	if _chest_result == ItemChest.Identify.BOTH and not get_tree().paused:
+		start_slow_motion()  # D-033: the same golden world as a natural 20 on a cast
+
+
+## T-012 tiers: the Lightning Bolt is medium (not louder than Fireball).
+func _on_bolt_fired(_from: Vector2, _to: Vector2, hits: int) -> void:
+	play_sound(&"lightning_bolt")
+	if bot_mode:
+		print("BOT item wand bolt hits %d at %.1f s" % [hits, _spawner.run_time])
+
+
+func _on_last_charge_rolled(id: String, face: int) -> void:
+	if bot_mode:
+		print("BOT item last charge roll %d %s at %.1f s" % [face, id, _spawner.run_time])
+
+
+func _on_item_crumbled(id: String, _at: Vector2) -> void:
+	play_sound(&"item_crumble")
+	if bot_mode:
+		print("BOT item crumbled %s at %.1f s" % [id, _spawner.run_time])
+
+
+func _on_charges_regained(id: String, added: int) -> void:
+	if bot_mode:
+		print("BOT item regain %s +%d now %d at %.1f s" % [
+			id, added, _player.items.charges(id), _spawner.run_time,
+		])
 
 
 func _on_enemy_spawned(enemy: Enemy) -> void:
@@ -633,6 +781,8 @@ func _on_enemy_spawned(enemy: Enemy) -> void:
 
 func _on_enemy_died(enemy: Enemy) -> void:
 	drop_xp_gem(enemy.global_position, enemy.xp)
+	if enemy is Ogre:
+		drop_chest(enemy.global_position)
 	spawn_death_burst(enemy.global_position, enemy.burst_color(), enemy.radius)
 	spawn_enemy_sink(enemy)
 	play_sound(&"enemy_death")
@@ -669,7 +819,9 @@ func win() -> void:
 	_spawner.stop()
 	_player.spell_caster.active = false
 	_player.manual_caster.active = false
+	_player.items.active = false
 	_pending_levels.clear()
+	_chests_waiting.clear()
 	get_tree().paused = true
 	play_sound(&"victory")
 	_hud.show_victory(_spawner.run_time, _player.level)
@@ -685,6 +837,7 @@ func _on_player_died() -> void:
 	_spawner.stop()
 	_player.spell_caster.active = false
 	_player.manual_caster.active = false
+	_player.items.active = false
 	play_sound(&"hero_death")
 	_hud.show_game_over(_spawner.run_time)
 	if bot_mode:
