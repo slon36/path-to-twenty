@@ -64,8 +64,9 @@ print(f"upgrade card (effective) {CARD:.2f} DPS; new auto spell {NEW_SPELL:.2f} 
 # Wand of Lightning Bolts: 7 charges + 1d6+1 per dawn; 8d6 line 750x38 px through the NEAREST enemy
 PX = 7.5; dens = 6 / (3.14159 * 150 ** 2)
 r_mean = sum(v[0] / W * v[4] for v in MIX.values())
+dens = 6 / (3.14159 * (150 + r_mean) ** 2)     # v3: Fireball's 6 also counts touching circles
 hits = dens * (100 * PX) * (5 * PX + 2 * r_mean) + 1   # circles touching the line; +1 aimed nearest
-charges = 7 + DAWNS * 4.5
+charges = 7 + DAWNS * 3.5                      # v3: dawn 1d6 (SRD 1d6+1 = 1.08; 1d6 keeps the wand rarer)
 wand = charges * hits * effective(dice(8, 6), dc=15)
 print(f"wand: {charges:.1f} charges x {hits:.1f} hits x {effective(dice(8,6),dc=15):.1f} eff = {wand:.0f}"
       f" = {wand/BUDGET:.2f} budget; kills {charges*hits:.0f}")
@@ -85,18 +86,14 @@ print(f"staff of power: damage taken -{red:.0%} while held; break kills {brk_hit
 print(f"   hero AC 12 assumed (wizard 10 + DEX 2); "
       "offense alone is low on purpose: role = survival + one panic button (bot: HP lost after chest)")
 
-# v2 Staff of Power with SRD Magic Missile (1 charge, 3 darts 1d4+1, split between enemies),
-# keeping charges for the break: zombies at 4:30 have 28 HP -> keep 7 (4x7=28) for a full-kill break.
-regain = 2 * 4.5 + 4                            # SRD 2d8+4 per dawn (only expended charges)
-keep = 7
-mm_charges = (20 - keep) + DAWNS * regain       # spend down to 'keep', refill at each dawn, spend again
-mm = mm_charges * 3 * effective(dice(1, 4), add=1)
-brk_keep = brk_hits * min(4 * 20, mean_hp)      # break with a full staff after the last dawn
-staff = mm + brk_keep
-print(f"staff of power v2: {mm_charges:.0f} Magic Missiles x 3 darts = {mm:.0f} + break {brk_keep:.0f}"
-      f" = {staff:.0f} = {staff/BUDGET:.2f} budget (+ damage taken -{red:.0%})")
+# v3 Staff of Power: no Magic Missile (it duplicates the auto spell); passive + hold-to-break only.
+brk_full = brk_hits * sum(v[0] / W * min(v[1], 80 * (1 - p_save(17, v[3])) + 40 * p_save(17, v[3]))
+                          for v in MIX.values())
+print(f"staff of power v3: break with 20 charges {brk_full:.0f} eff ({brk_full/BUDGET:.2f} budget), "
+      f"damage taken -{red:.0%} while held -> value is defense, measured by bot (HP lost, time alive)")
+print(f"wand vs Fireball rhythm: {charges:.1f} bolts vs {WINDOW/25:.1f} Fireballs in {WINDOW}s")
 
-# Chest d20 on view = Arcana check to identify (SRD skill): 1-9 one random item, 10-19 choose 1 of 2,
-# natural 20 both items (Attunement allows 3) + golden world (D-033).
-print("chest d20: random item 45%, choose 50%, both 5%;"
-      " P(pick the item you wanted) = 0.45*0.5 + 0.55 =", 0.45 * 0.5 + 0.55)
+# v3 chest: identification d20 + 3 vs DC 10 (our translation; SRD has the DC scale, not the rule)
+# success (7-19, 65%): choose 1 of 2 at full charges; fail (1-6, 30%): choose, but half charges;
+# natural 20 (5%): both items + golden world. Availability of the wanted item = 100%.
+print("chest: success 65%, fail 30% (half charges), nat 20 5% (both); wanted item 100%")
