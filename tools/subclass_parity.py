@@ -6,7 +6,7 @@ def mm(cf): return sum((2.0 if f>=21-cf else (1.1 if f>=11 else 1.0)) for f in r
 def build(lvl, ruin=0, cc=1, refund=False, dm=1.0, recharge=15):
     cd=2 if lvl>=5 else 1; dc=13 if lvl<4 else (14 if lvl<5 else 15)
     fb=(avg(cd,10)*dm*1.05+ruin); ray=(3*(avg(2,6)*dm*1.05+ruin)/4+2.25) if lvl>=3 else 0
-    shock=2*(avg(cd,8)*dm*1.05+ruin)/1.2
+    shock=2*(avg(cd,8)*dm*1.05)/1.2   # Ruin +2 does NOT apply to the aura (D-034, fixed after T-013)
     tw_rate=1/(recharge/2); fb_rate=1/25 if lvl>=5 else 0
     if refund:
         p=cc/20; tw_rate/=(1-p); fb_rate/=(1-p)
