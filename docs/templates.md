@@ -70,6 +70,15 @@ ID / Название
 - effect — числа эффекта через `;`, например `xp=2`, `spawn_rate=1.5`, `speed=1.2`.
 - tone — bad / price / neutral / good. Название и описание — ключи DM_<ID>_NAME / DM_<ID>_DESC.
 
+## Подкласс (строка в data/subclasses.csv — эту таблицу читает игра)
+Колонки: `id, effect_params` (T-013, D-034).
+- effect_params — эффекты через `;` в виде `ключ=значение`. Ключи, которые понимает игра (Player.choose_subclass):
+  `fire_lightning_flat=N` — +N к урону огнём и молнией, только прямые попадания (не тики Горения, не аура);
+  `cast_crit_from=N` — ручные касты критуют на N–20 (автоатаки — только 20);
+  `crit_refunds_slot=true` — крит каста возвращает ячейку; `slot1_recharge_s=N` — восстановление ячейки 1 круга, с.
+- Название и фраза для экрана выбора — ключи SUBCLASS_<ID>_NAME / SUBCLASS_<ID>_DESC.
+- Порядок карточек на экране — Player.SUBCLASSES (1 — ruin, 2 — fate).
+
 ## Предмет или реликвия
 ```
 ID / Название (en / ru)
