@@ -13,6 +13,8 @@ extends Node2D
 ## an enemy is close).
 ## T-009: «nearest» means nearest by the enemy's edge (edge_distance), for every auto attack,
 ## Magic Missile and Scorching Ray included.
+## T-012: Shocking Grasp (params shocked_s) makes the enemies it hit Shocked; it shows lightning
+## arcs from the hero to each of them (LightningArc) instead of the flash circle.
 
 signal spell_cast(spell_id: String)
 
@@ -35,9 +37,8 @@ const UPGRADE_RADIUS: String = "radius"
 const UPGRADE_KINDS: PackedStringArray = [UPGRADE_DICE, UPGRADE_COOLDOWN, UPGRADE_RADIUS]
 ## Upgrades per spell at most, all kinds together (T-005; templates.md: «до 5 ступеней»).
 const MAX_UPGRADES: int = 5
-## Aura flash of Shocking Grasp: seconds and opacity (looks: «короткая вспышка-круг»).
+## Lightning arcs of Shocking Grasp, seconds (T-012: «короткие молнии-дуги»).
 const AURA_FLASH_SECONDS: float = 0.18
-const AURA_FLASH_ALPHA: float = 0.55
 
 ## Spells known at the start (prototype.md §2: level 1 — Fire Bolt).
 @export var start_spells: PackedStringArray = ["fire_bolt"]
@@ -214,26 +215,29 @@ func advance(delta: float) -> void:
 
 
 ## Aura (Shocking Grasp, prototype.md §4): every living enemy whose circle touches radius_for(id)
-## around the hero takes its own hit (always hits, natural 20 — crit, D-028); a short flash
-## circle is shown. Nobody in reach — nothing happens. Returns [{"enemy", "amount", "is_crit"}].
+## around the hero takes its own hit (always hits, natural 20 — crit, D-028) and, with params
+## shocked_s, becomes Shocked for that long (T-012); a lightning arc goes from the hero to each
+## of them. Nobody in reach — nothing happens. Returns [{"enemy", "amount", "is_crit"}].
 func pulse(id: String) -> Array[Dictionary]:
 	var row: Dictionary = Data.spells[id]
 	var radius: float = radius_for(id)
 	var damage: DamageDice = damage_for(id)
+	var shocked_seconds: float = float((row["params"] as Dictionary).get("shocked_s", 0.0))
 	var result: Array[Dictionary] = []
+	var ends: Array[Vector2] = []
 	for enemy: Enemy in Enemy.in_radius(get_tree(), global_position, radius):
 		var hit: Dictionary = damage.roll_hit(true)
 		result.append({"enemy": enemy, "amount": hit["amount"], "is_crit": hit["is_crit"]})
+		ends.append(enemy.global_position)
+		enemy.apply_shocked(shocked_seconds)
 		enemy.take_damage(hit["amount"], hit["is_crit"])
 	if result.is_empty():
 		return result
-	var flash: FadeRing = FadeRing.new()
-	flash.radius_from = radius * 0.5
-	flash.radius_to = radius
-	flash.filled = true
-	flash.color = Color(DAMAGE_COLORS.get(row["damage_type"], Color.WHITE), AURA_FLASH_ALPHA)
-	flash.duration = AURA_FLASH_SECONDS
-	add_child(flash)
+	var arcs: LightningArc = LightningArc.new()
+	arcs.ends = ends
+	arcs.color = DAMAGE_COLORS.get(row["damage_type"], Color.WHITE)
+	arcs.duration = AURA_FLASH_SECONDS
+	add_child(arcs)
 	spell_cast.emit(id)
 	return result
 

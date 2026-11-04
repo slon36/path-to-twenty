@@ -13,6 +13,8 @@ extends CharacterBody2D
 ## boss shield took (amount 0, grey number); immovable — Thunderwave does not push it (totems).
 ## T-011: a hit makes the body white for hit_flash_seconds; burst_color() — colour of the death
 ## particles (the main scene makes them).
+## T-012: Shocked (Shocking Grasp) for a short time: no contact damage and the enemy stands still;
+## moves_while_shocked (the boss) — only no contact damage, it keeps walking.
 
 signal died(enemy: Enemy)
 ## style tells the damage number how to look (HitStyle.SYNERGY — orange, T-007).
@@ -93,6 +95,8 @@ var target: Player = null
 var active: bool = true
 ## True — knockback (Thunderwave) does not move it (T-010: the boss totems stand still).
 var immovable: bool = false
+## True — Shocked does not stop it, only takes its contact damage (T-012: the boss).
+var moves_while_shocked: bool = false
 
 var _contact_cooldown: float = 0.0
 ## Slowed (Ray of Frost): speed fraction removed and seconds left.
@@ -104,6 +108,8 @@ var _burn_left: float = 0.0
 var _burn_tick_left: float = 0.0
 ## Seconds left of the white hit flash (T-011).
 var _hit_flash_left: float = 0.0
+## Seconds left of Shocked (T-012).
+var _shock_left: float = 0.0
 
 
 func _enter_tree() -> void:
@@ -117,8 +123,11 @@ func _physics_process(delta: float) -> void:
 	if is_dead() or not active or not is_instance_valid(target):
 		velocity = Vector2.ZERO
 		return
-	move(delta)
-	update_contact(delta, is_touching(target))
+	if is_shocked() and not moves_while_shocked:
+		velocity = Vector2.ZERO  # T-012: stands still, its own clocks (charge, bow) wait too
+	else:
+		move(delta)
+	update_contact(delta, is_touching(target) and not is_shocked())
 	if shape == Shape.OVAL:
 		queue_redraw()  # the oval turns with the moving direction
 
@@ -305,6 +314,22 @@ func slow_time_left() -> float:
 	return _slow_left
 
 
+## Shocked (T-012, Shocking Grasp): for seconds no contact damage and — unless
+## moves_while_shocked — no movement. A new hit refreshes the time (the longer one stays).
+func apply_shocked(seconds: float) -> void:
+	if is_dead() or seconds <= 0.0:
+		return
+	_shock_left = maxf(_shock_left, seconds)
+
+
+func is_shocked() -> bool:
+	return _shock_left > 0.0
+
+
+func shock_time_left() -> float:
+	return _shock_left
+
+
 ## Speed with conditions and the DM Roll multiplier applied, px/s.
 func current_speed() -> float:
 	var base: float = speed * speed_multiplier
@@ -331,10 +356,14 @@ func burning_time_left() -> float:
 	return _burn_left
 
 
-## Ticks timed conditions (Slowed, Burning).
+## Ticks timed conditions (Slowed, Burning, Shocked).
 func tick_status(delta: float) -> void:
 	if is_dead():
 		return
+	if _shock_left > 0.0:
+		_shock_left = maxf(_shock_left - delta, 0.0)
+		if _shock_left <= TIME_EPSILON:
+			_shock_left = 0.0
 	if _slow_left > 0.0:
 		_slow_left = maxf(_slow_left - delta, 0.0)
 		if _slow_left == 0.0:

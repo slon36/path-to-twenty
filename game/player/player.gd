@@ -24,8 +24,8 @@ const POWER_LEVEL: int = 5
 ## Subclass Ruin: its damage types (prototype.md §2: «+2 к урону огнём и молнией»).
 const RUIN_DAMAGE_TYPES: PackedStringArray = ["fire", "lightning"]
 
-## Movement speed, px/s. Starting value (T-001), to be verified in the prototype.
-@export var move_speed: float = 220.0
+## Movement speed, px/s. Starting value (T-001: 220; T-012: 240 — owner's playtest), to be verified.
+@export var move_speed: float = 240.0
 ## Circle radius, px. Placeholder visual.
 @export var radius: float = 24.0
 @export var body_color: Color = Color(0.36, 0.62, 1.0)
