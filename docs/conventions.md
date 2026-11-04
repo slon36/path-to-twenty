@@ -1,5 +1,5 @@
 # Conventions — соглашения по коду Godot
-_Версия: 2.3 · обновлено: 2026-11-04 · основание: D-001, D-003, D-023 · правки по отчётам T-001…T-015_
+_Версия: 2.4 · обновлено: 2026-11-04 · основание: D-001, D-003, D-023 · правки по отчётам T-001…T-016_
 
 > Как устроен проект, чтобы любой файл находился за секунду, а Claude Code писал единообразно.
 > Значения с пометкой «стартовое» — проверим в прототипе и поправим.
@@ -16,10 +16,14 @@ game/                  ← всё игровое, по фичам: сцена и
                          threat_warning.gd (красные предупреждения огра и босса, T-015)
   spells/                spell_caster.gd (автоатаки), manual_caster.gd (ручные), spell_slots.gd (ячейки),
                          cast_die.gd (кубик над героем), fade_ring.gd (волна), fireball_shot.gd, projectile.tscn
+  items/                 магические предметы (T-016, D-039): hero_items.gd (узел героя Items: предметы,
+                         заряды, кнопка 4), item_chest.gd (сундук огра и опознание),
+                         lightning_bolt_line.gd (молния палочки), item_ash.gd (пепел)
   ui/                    интерфейс боя, выбор уровня; cast_bar.gd, slot_pips.gd (кнопки и ячейки),
                          dm_roll_banner.gd (плашка Броска Мастера), boss_bar.gd (полоса босса),
                          hurt_edges.gdshader (красные края экрана), subclass_panel.gd (выбор подкласса
-                         на 3 ур.), subclass_badge.gd (значок подкласса у уровня)
+                         на 3 ур.), subclass_badge.gd (значок подкласса у уровня); item_panel.gd
+                         (опознание и выбор предмета), item_bar.gd, item_icon.gd, charge_pips.gd (T-016)
   main/                  … и shake_camera.gd (тряска), grey_world.gdshader (серый мир натуральной 20),
                          feel_director.gd (большие эффекты по уровням, F6, ограничитель тряски, T-015)
   pickups/               кристаллы опыта (сейчас лежат в enemies/, перенести при случае)
@@ -31,6 +35,7 @@ data/                  ← таблицы контента и перевод
   translations.csv
   spells.csv, enemies.csv  (этап 2–4, формат — docs/templates.md)
   dm_rolls.csv, subclasses.csv  (Бросок Мастера; подклассы, T-013)
+  items.csv              (магические предметы, T-016; формат — templates.md «Магический предмет»)
 assets/
   art/  audio/  fonts/   audio/ — звуки Kenney CC0 (.ogg/.wav), источник в credits.md
 addons/                ← сторонние дополнения (gdUnit4), версия зафиксирована
@@ -75,7 +80,7 @@ docs/                  ← документы дизайна (главная к�
 
 ## 5. Управление
 - Действия в Input Map: `move_left`, `move_right`, `move_up`, `move_down`,
-  `cast_1`, `cast_2`, `cast_3`, `pause`, `toggle_language` (отладка),
+  `cast_1`, `cast_2`, `cast_3`, `use_item`, `pause`, `toggle_language` (отладка),
   `debug_learn_spell` (отладка), `toggle_sound`, `volume_down`, `volume_up`, `toggle_shake`.
 - Клавиши назначать по **физическому коду** (physical keycode), чтобы WASD работали
   при русской раскладке на Mac.
@@ -84,6 +89,8 @@ docs/                  ← документы дизайна (главная к�
   | Действие | Клавиатура | Почему |
   |---|---|---|
   | `cast_1`, `cast_2`, `cast_3` | 1, 2, 3 | рядом с WASD, стандарт жанра |
+  | `use_item` | 4 | предмет (T-016): Палочка молний — линия молнии, пауза 1 с; без предмета — красное мигание |
+  | выбор предмета из сундука | 1, 2 или мышь | на экране опознания после кубика: 1 — палочка, 2 — посох; на натуральной 20 любая карточка берёт оба (T-016) |
   | `pause` | Esc | привычно |
   | `play_again` | R, Enter | «ещё раз» после смерти (T-003) |
   | `toggle_dice_mode` | F2 (на Mac — fn+F2) | режим кубика на касте, отладка (T-006) |
@@ -183,11 +190,24 @@ docs/                  ← документы дизайна (главная к�
   BOT damage vs boss <total>
   ```
   Источники по порядку: fire_bolt, ray_of_frost, shocking_grasp, magic_missile, scorching_ray, burning,
-  thunderwave, fireball, synergy, other (удар без источника). Считается здоровье, которое удар
+  thunderwave, fireball, synergy, item_wand (Палочка молний, T-016), other (удар без источника). Считается здоровье, которое удар
   действительно снял (без перебора на добивании; удар в щит босса — 0), поэтому сумма источников = total.
   Источник передаёт `Enemy.take_damage(amount, is_crit, style, source)` (id заклинания, `burning`,
   `synergy`), счёт — по сигналу `Enemy.damage_dealt`. Секунды для dps — от начала забега (после --start-at).
   tools/bot_summary.py печатает таблицу «damage by source» — средние по зёрнам.
+- Предметы (T-016): при `--bot` бот сразу забирает сундук огра (он стоит на месте), выбирает предмет
+  флагом `--item=wand|power` (без флага — палочка) и жмёт 4, когда на линии палочки 3+ врага
+  (`Main.bot_bolt_min_hits`). Строки журнала:
+  ```
+  BOT chest roll N result half|full|both at T s
+  BOT item chosen <id> charges C/MAX at T s
+  BOT item wand bolt hits K at T s
+  BOT item regain <id> +N now C at T s        — Бросок Мастера или 20 последнего заряда
+  BOT item last charge roll N <id> at T s
+  BOT item crumbled <id> at T s
+  ```
+  tools/bot_summary.py сворачивает строки `bolt` и `regain` в раздел «-- items --» (по зерну: выстрелы,
+  попадания, средние попадания, пополненные заряды).
 - Без окна (тесты, бот, дымовой запуск) звук не отправляется в аудиосервер — только учитывается.
 - **Одной командой:** `bash tools/check.sh` (импорт + тесты + дымовой запуск, ~25 с; логи в reports/).
 - **Замеры:** `bash tools/bot_runs.sh МЕТКА МИНУТЫ "ЗЁРНА" [флаги]` → таблица уровней, событий и концовок

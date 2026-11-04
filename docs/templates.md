@@ -1,5 +1,5 @@
 # Templates — шаблоны контента
-_Версия: 1.7 · обновлено: 2026-11-04 · правки по T-002…T-014_
+_Версия: 1.8 · обновлено: 2026-11-04 · правки по T-002…T-016_
 
 > Любой новый контент описывается по этим шаблонам — так документы остаются единообразными,
 > а Claude Code может переносить их в данные игры без догадок.
@@ -83,6 +83,24 @@ ID / Название
   `crit_refunds_slot=true` — крит каста возвращает ячейку; `slot1_recharge_s=N` — восстановление ячейки 1 круга, с.
 - Название и фраза для экрана выбора — ключи SUBCLASS_<ID>_NAME / SUBCLASS_<ID>_DESC.
 - Порядок карточек на экране — Player.SUBCLASSES (1 — ruin, 2 — fate).
+
+## Магический предмет (строка в data/items.csv — эту таблицу читает игра)
+Колонки (T-016, D-039): `id, name_en, name_ru, rarity, charges_max, regain, key, damage_dice, save, dc,
+area_px, source, numbers_from, status, params`.
+- rarity — common / uncommon / rare / very_rare / legendary (по SRD).
+- charges_max — заряды полного предмета; при опознании 1–5 — половина, округление вверх.
+- regain — пополнение: `1d6@dm_roll` — +1d6 на каждом Броске Мастера; `none` — не пополняется.
+- key — действие Input Map: `use_item` (нажать 4), `use_item_hold` (удержать 4, T-017).
+- damage_dice — как у заклинаний (`8d6`); пусто, если урон считается иначе (посох — в params).
+- save / dc — спасбросок врага и его Сл (у предмета своя Сл, не Сл героя).
+- area_px — `750x38` (линия: длина × ширина) или `225` (радиус круга).
+- source — `SRD 5.2.1`; numbers_from — откуда числа; status — `в прототипе` / `только данные`.
+- params — числа через `;` (как у заклинаний). Ключи палочки: `damage_type`, `cooldown_s` (пауза между
+  нажатиями), `last_charge_break_face` (грань, на которой предмет рассыпается), `last_charge_regain_nat20`
+  (заряды на 20). Посох (данные для T-017): `damage_taken`, `hold_s`, `retribution_per_charge`,
+  `self_damage_faces`, `self_damage`.
+- Название и фраза роли для экрана выбора — ключи ITEM_<ID>_NAME / ITEM_<ID>_DESC. Порядок карточек —
+  порядок строк в items.csv.
 
 ## Предмет или реликвия
 ```
