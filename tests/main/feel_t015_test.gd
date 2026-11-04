@@ -275,7 +275,7 @@ func test_warnings_above_hero_effects() -> void:
 	assert_bool(boss.warning().visible).is_false()
 	assert_int(ThreatWarning.Z).is_greater(6)  # FadeRing, LightningArc 5; FireballShot 6
 	var caster: ManualCaster = player.manual_caster
-	caster.thunderwave(10, ManualCaster.DiceMode.UP_ONLY, O)
+	caster.fireball(10, ManualCaster.DiceMode.UP_ONLY, O)  # T-019: Thunderwave is off (D-041)
 	var waves: Array[Node] = (main.get_node("Effects") as Node2D).get_children().filter(func(n: Node) -> bool: return n is FadeRing)
 	assert_int(waves.size()).is_greater(0)
 	assert_float((waves[0] as FadeRing).color.a).is_less(lane.edge_color.a)

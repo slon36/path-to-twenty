@@ -33,14 +33,19 @@ func _translation_keys() -> Dictionary:
 
 
 ## T-018: + Burning Hands and Lightning Bolt (D-040, prototype.md §4b).
+## T-019: + Chromatic Orb, Ice Knife, Grease, Ice Storm, Vitriolic Sphere (D-041); Thunderwave and
+## Burning Hands stay in the table, switched off.
 func test_exactly_10_spells_and_6_enemies() -> void:
 	var data: Node = _loaded()
-	assert_int(data.spells.size()).is_equal(10)
+	assert_int(data.spells.size()).is_equal(15)
 	assert_int(data.enemies.size()).is_equal(6)
 	assert_array(data.spells.keys()).contains_exactly_in_any_order([
 		"fire_bolt", "ray_of_frost", "shocking_grasp", "magic_missile",
 		"scorching_ray", "thunderwave", "misty_step", "fireball", "burning_hands", "lightning_bolt",
+		"chromatic_orb", "ice_knife", "grease", "ice_storm", "vitriolic_sphere",
 	])
+	for id: String in ["thunderwave", "burning_hands"]:
+		assert_str(data.spells[id]["status"]).is_equal("выключено (D-041)")
 	assert_array(data.enemies.keys()).contains_exactly_in_any_order([
 		"giant_rat", "wolf", "goblin_archer", "zombie", "ogre", "bone_warden",
 	])
@@ -116,7 +121,7 @@ func test_missing_column_is_reported() -> void:
 func test_autoload_data_is_registered_and_loaded() -> void:
 	assert_object(Data).is_not_null()
 	assert_object(Data.get_script()).is_equal(GAME_DATA_SCRIPT)
-	assert_int(Data.spells.size()).is_equal(10)
+	assert_int(Data.spells.size()).is_equal(15)
 	assert_int(Data.enemies.size()).is_equal(6)
 
 

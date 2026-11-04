@@ -18,6 +18,8 @@ extends CharacterBody2D
 ## T-013: while Shocked the enemy has a light blue outline (outside the Burning one when both).
 ## T-014: every hit names its source (spell id, "burning", "synergy"; DamageStats.SOURCES) and
 ## damage_dealt reports the health it really took (for the bot damage stats).
+## T-019 (D-041, Grease): Prone for a short time — speed ×prone factor (0.5) and the body is drawn
+## lying flat (wide and low, darker), so the owner sees who fell.
 
 signal died(enemy: Enemy)
 ## style tells the damage number how to look (HitStyle.SYNERGY — orange, T-007).
@@ -81,6 +83,9 @@ const OVAL_WIDTH: float = 0.75
 ## White flash on a hit (T-011: 0.05 s of game time), colour of the body meanwhile.
 @export var hit_flash_seconds: float = 0.05
 @export var hit_flash_color: Color = Color.WHITE
+## Prone look (T-019, looks only): the body is squashed to lie flat and a little darker.
+@export var prone_draw_scale: Vector2 = Vector2(1.35, 0.55)
+@export var prone_darken: float = 0.3
 
 var enemy_id: String = ""
 ## Column role: swarm, fast, ranged, tank, elite, boss.
@@ -120,6 +125,9 @@ var _burn_tick_left: float = 0.0
 var _hit_flash_left: float = 0.0
 ## Seconds left of Shocked (T-012).
 var _shock_left: float = 0.0
+## Prone (T-019, Grease): seconds left and the speed factor meanwhile (0.5 — crawls).
+var _prone_left: float = 0.0
+var _prone_factor: float = 1.0
 
 
 func _enter_tree() -> void:
@@ -152,8 +160,11 @@ func _draw() -> void:
 	var fill: Color = current_fill()
 	var line_color: Color = burning_outline_color if is_burning() else outline_color
 	var line_width: float = burning_outline_width if is_burning() else 2.0
+	var squash: Vector2 = prone_draw_scale if is_prone() else Vector2.ONE
 	if shape == Shape.OVAL:
-		draw_set_transform(Vector2.ZERO, facing_angle(), Vector2(OVAL_LENGTH, OVAL_WIDTH))
+		draw_set_transform(Vector2.ZERO, facing_angle(), Vector2(OVAL_LENGTH, OVAL_WIDTH) * squash)
+	elif is_prone():
+		draw_set_transform(Vector2.ZERO, 0.0, squash)
 	draw_circle(Vector2.ZERO, radius, fill)
 	draw_arc(Vector2.ZERO, radius, 0.0, TAU, 24, line_color, line_width, true)
 	if is_shocked():
@@ -174,7 +185,8 @@ func outline_colors() -> Array[Color]:
 func current_fill() -> Color:
 	if is_hit_flashing():
 		return hit_flash_color
-	return slowed_color if is_slowed() else body_color
+	var fill: Color = slowed_color if is_slowed() else body_color
+	return fill.darkened(prone_darken) if is_prone() else fill
 
 
 ## Colour of the death particles (T-011): the role colour.
@@ -356,10 +368,31 @@ func shock_time_left() -> float:
 	return _shock_left
 
 
-## Speed with conditions and the DM Roll multiplier applied, px/s.
+## Speed with conditions and the DM Roll multiplier applied, px/s (T-019: Prone ×its factor too).
 func current_speed() -> float:
 	var base: float = speed * speed_multiplier
+	if is_prone():
+		base *= _prone_factor
 	return base * (1.0 - _slow_fraction) if is_slowed() else base
+
+
+## Prone (T-019, Grease; SRD condition): for seconds the enemy crawls at speed ×speed_factor and lies
+## flat on screen. A new fall refreshes the time (the longer one stays) and keeps the slower factor.
+func apply_prone(seconds: float, speed_factor: float) -> void:
+	if is_dead() or seconds <= 0.0:
+		return
+	var factor: float = clampf(speed_factor, 0.0, 1.0)
+	_prone_factor = minf(_prone_factor, factor) if is_prone() else factor
+	_prone_left = maxf(_prone_left, seconds)
+	queue_redraw()
+
+
+func is_prone() -> bool:
+	return _prone_left > 0.0
+
+
+func prone_time_left() -> float:
+	return _prone_left
 
 
 ## Burning (prototype.md §4, Scorching Ray): damage_per_second for seconds, the first tick
@@ -382,7 +415,7 @@ func burning_time_left() -> float:
 	return _burn_left
 
 
-## Ticks timed conditions (Slowed, Burning, Shocked).
+## Ticks timed conditions (Slowed, Burning, Shocked, Prone).
 func tick_status(delta: float) -> void:
 	if is_dead():
 		return
@@ -391,6 +424,12 @@ func tick_status(delta: float) -> void:
 		if _shock_left <= TIME_EPSILON:
 			_shock_left = 0.0
 			queue_redraw()  # the blue outline goes
+	if _prone_left > 0.0:
+		_prone_left = maxf(_prone_left - delta, 0.0)
+		if _prone_left <= TIME_EPSILON:
+			_prone_left = 0.0
+			_prone_factor = 1.0
+			queue_redraw()  # stands up
 	if _slow_left > 0.0:
 		_slow_left = maxf(_slow_left - delta, 0.0)
 		if _slow_left == 0.0:

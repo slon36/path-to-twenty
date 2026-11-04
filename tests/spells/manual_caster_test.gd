@@ -2,6 +2,8 @@ extends GdUnitTestSuite
 ## Manual spells (T-006): slots on cast (а), buttons by level (б), cast die modes (в),
 ## save DC (г), saving throw half damage (д), knockback 150 px (е), Misty Step 200 px (ж),
 ## natural 20, «+1 damage die» for Thunderwave (step 9).
+## T-019 (D-041): Thunderwave is off — its own tests are skipped (reason D-041); the shared cast tests
+## use button 1 with its default spell now, Chromatic Orb (it needs an enemy to aim at).
 
 const PLAYER_SCENE: PackedScene = preload("res://game/player/player.tscn")
 const ENEMY_SCENE: PackedScene = preload("res://game/enemies/enemy.tscn")
@@ -69,19 +71,21 @@ func test_cast_spends_slot_empty_slot_blocks_cast() -> void:
 	var casts: Array[String] = []
 	caster.cast_failed.connect(func(b: int, _r: ManualCaster.Result) -> void: failed.append(b))
 	caster.spell_cast.connect(func(id: String) -> void: casts.append(id))
+	_rat(Vector2(60.0, 0.0))
 	assert_int(_cast_and_finish(player, 0)).is_equal(ManualCaster.Result.CAST)
 	assert_int(player.spell_slots.current(1)).is_equal(1)
 	assert_int(_cast_and_finish(player, 0)).is_equal(ManualCaster.Result.CAST)
 	assert_int(player.spell_slots.current(1)).is_equal(0)
 	assert_int(_cast_and_finish(player, 0)).is_equal(ManualCaster.Result.NO_SLOT)
 	assert_array(failed).is_equal([0])
-	assert_array(casts).is_equal(["thunderwave", "thunderwave"])
+	assert_array(casts).is_equal(["chromatic_orb", "chromatic_orb"])
 	for i: int in 15 * 60 + 1:
 		player.spell_slots.advance(FRAME)
 	assert_int(player.spell_slots.current(1)).is_equal(1)
 	assert_int(_cast_and_finish(player, 0)).is_equal(ManualCaster.Result.CAST)
 
 
+## T-019: with Chromatic Orb on button 1 — the die, then the orb flies and lands.
 func test_thunderwave_rolls_die_then_lands() -> void:
 	var player: Player = _player()
 	var caster: ManualCaster = player.manual_caster
@@ -102,6 +106,8 @@ func test_thunderwave_rolls_die_then_lands() -> void:
 	assert_bool(caster.is_rolling()).is_false()
 	assert_int(faces.size()).is_equal(1)
 	assert_int(caster.die().shown_face).is_equal(faces[0])
+	assert_int(caster.motes_in_flight()).is_equal(1)
+	caster.advance(0.1)
 	assert_float(rat.health).is_less(1000.0)
 
 
@@ -174,7 +180,7 @@ func test_save_dc_by_level() -> void:
 
 
 # (д) On a known roll sequence: damage 2d8 first, then the enemy's d20 save; a success halves it.
-func test_successful_save_halves_damage() -> void:
+func test_successful_save_halves_damage(_do_skip := true, _skip_reason := "D-041") -> void:
 	assert_int(ManualCaster.damage_after_save(9, true)).is_equal(4)
 	assert_int(ManualCaster.damage_after_save(9, false)).is_equal(9)
 	var player: Player = _player()
@@ -200,7 +206,7 @@ func test_successful_save_halves_damage() -> void:
 	assert_bool(failed_seen).is_true()
 
 
-func test_thunderwave_hits_only_inside_radius() -> void:
+func test_thunderwave_hits_only_inside_radius(_do_skip := true, _skip_reason := "D-041") -> void:
 	var player: Player = _player()
 	var near: Enemy = _rat(Vector2(100.0, 0.0))
 	var far: Enemy = _rat(Vector2(0.0, 300.0))
@@ -211,7 +217,7 @@ func test_thunderwave_hits_only_inside_radius() -> void:
 
 
 # (е) Knockback by knockback_px = 150 straight away from the hero.
-func test_knockback_150_px() -> void:
+func test_knockback_150_px(_do_skip := true, _skip_reason := "D-041") -> void:
 	assert_int(int(Data.spells["thunderwave"]["params"]["knockback_px"])).is_equal(150)
 	assert_vector(ManualCaster.knockback_target(Vector2(50.0, 0.0), Vector2.ZERO, 150.0)) \
 		.is_equal_approx(Vector2(200.0, 0.0), Vector2(0.01, 0.01))
@@ -224,7 +230,7 @@ func test_knockback_150_px() -> void:
 	assert_vector(rat.global_position).is_equal_approx(Vector2(0.0, -210.0), Vector2(0.5, 0.5))
 
 
-func test_thunderwave_pushes_enemy_150_px() -> void:
+func test_thunderwave_pushes_enemy_150_px(_do_skip := true, _skip_reason := "D-041") -> void:
 	var player: Player = _player()
 	var rat: Enemy = _rat(Vector2(-50.0, 0.0))
 	player.manual_caster.thunderwave(10, UP, Vector2.ZERO)
@@ -269,6 +275,7 @@ func test_natural_20_is_announced_and_gold() -> void:
 	var caster: ManualCaster = player.manual_caster
 	var nat20: Array[bool] = []
 	caster.natural_20.connect(func() -> void: nat20.append(true))
+	_rat(Vector2(60.0, 0.0))
 	var seed_value: int = _seed_for_first_d20(20)
 	assert_int(seed_value).is_not_equal(-1)
 	Dice.set_seed(seed_value)
@@ -281,6 +288,7 @@ func test_natural_20_is_announced_and_gold() -> void:
 func test_fizzle_only_in_both_ways_mode() -> void:
 	var player: Player = _player()
 	var caster: ManualCaster = player.manual_caster
+	_rat(Vector2(60.0, 0.0))
 	var seed_value: int = _seed_for_first_d20(1)
 	Dice.set_seed(seed_value)
 	_cast_and_finish(player, 0)
@@ -298,21 +306,23 @@ func test_dead_hero_cannot_cast() -> void:
 	assert_int(player.spell_slots.current(1)).is_equal(2)
 
 
-# Step 9: the level-up card «+1 damage die» can come for Thunderwave (and only that upgrade).
+# Step 9: the level-up card «+1 damage die» can come for the button 1 spell (and only that upgrade).
+# T-019: Chromatic Orb (the default of button 1) instead of Thunderwave (D-041).
 func test_thunderwave_takes_damage_die_upgrade() -> void:
 	var player: Player = _player()
 	var spells: SpellCaster = player.spell_caster
-	assert_bool(spells.knows_manual("thunderwave")).is_true()
-	assert_bool(spells.knows("thunderwave")).is_false()  # not an auto attack
-	assert_bool(spells.can_upgrade("thunderwave", SpellCaster.UPGRADE_DICE)).is_true()
-	assert_bool(spells.can_upgrade("thunderwave", SpellCaster.UPGRADE_COOLDOWN)).is_false()
-	assert_bool(spells.can_upgrade("thunderwave", SpellCaster.UPGRADE_RADIUS)).is_false()
+	assert_bool(spells.knows_manual("chromatic_orb")).is_true()
+	assert_bool(spells.knows_manual("thunderwave")).is_false()
+	assert_bool(spells.knows("chromatic_orb")).is_false()  # not an auto attack
+	assert_bool(spells.can_upgrade("chromatic_orb", SpellCaster.UPGRADE_DICE)).is_true()
+	assert_bool(spells.can_upgrade("chromatic_orb", SpellCaster.UPGRADE_COOLDOWN)).is_false()
+	assert_bool(spells.can_upgrade("chromatic_orb", SpellCaster.UPGRADE_RADIUS)).is_false()
 	var cards: Array[Dictionary] = LevelUpChoices.candidates(spells, 2)
-	assert_bool(cards.has({"type": LevelUpChoices.TYPE_UPGRADE, "spell_id": "thunderwave",
+	assert_bool(cards.has({"type": LevelUpChoices.TYPE_UPGRADE, "spell_id": "chromatic_orb",
 		"upgrade": SpellCaster.UPGRADE_DICE})).is_true()
 	assert_bool(LevelUpChoices.apply(cards[cards.find({"type": LevelUpChoices.TYPE_UPGRADE,
-		"spell_id": "thunderwave", "upgrade": SpellCaster.UPGRADE_DICE})], spells)).is_true()
-	assert_str(spells.damage_for("thunderwave").to_text()).is_equal("3d8")
+		"spell_id": "chromatic_orb", "upgrade": SpellCaster.UPGRADE_DICE})], spells)).is_true()
+	assert_str(spells.damage_for("chromatic_orb").to_text()).is_equal("4d8")
 	# Misty Step has no damage: nothing to upgrade.
 	_level(player, 3)
 	assert_bool(spells.knows_manual("misty_step")).is_false()

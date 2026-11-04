@@ -99,7 +99,7 @@ func test_plus_one_die_not_for_auto_attacks() -> void:
 		assert_bool(keys.has("upgrade/%s/dice" % id)).override_failure_message(id).is_false()
 		assert_bool(caster.can_upgrade(id, SpellCaster.UPGRADE_DICE)).override_failure_message(id).is_false()
 		assert_bool(keys.has("upgrade/%s/die_size" % id)).override_failure_message(id).is_true()
-	for id: String in ["thunderwave", "fireball"]:
+	for id: String in ["chromatic_orb", "fireball"]:  # T-019: button 1 default (D-041)
 		assert_bool(keys.has("upgrade/%s/dice" % id)).override_failure_message(id).is_true()
 		assert_bool(keys.has("upgrade/%s/die_size" % id)).override_failure_message(id).is_false()
 

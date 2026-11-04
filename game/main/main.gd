@@ -58,6 +58,13 @@ extends Node2D
 ## at the start of the run (Thunderwave / Burning Hands), button 3 on level 5 (Fireball / Lightning
 ## Bolt) — after the subclass, before the cards of the level. Bot: `--key1=thunderwave|burning_hands`,
 ## `--key3=fireball|lightning_bolt` (default — the first option); log «BOT spell choice key K id at T s».
+## T-019 (D-041): button 1 — Chromatic Orb / Ice Knife / Grease, button 3 — Fireball / Lightning Bolt /
+## Ice Storm / Vitriolic Sphere. Bot: `--key1=chromatic_orb|ice_knife|grease`,
+## `--orb-element=fire|cold|lightning|acid`, `--key3=fireball|lightning_bolt|ice_storm|vitriolic_sphere`;
+## --auto-cast: Lightning Bolt with bot_line_min_hits (3) enemies on its line, Grease and Ice Storm with
+## bot_zone_min_hits (5) in their zone, the others whenever they have a target. Log: «BOT orb leap …»
+## on every leap, «BOT hp lost total X» before «BOT end» (with --immortal — what the hero would lose).
+## Ice Storm and Vitriolic Sphere shake like Fireball (level 3), each with its own sound.
 
 const LOCALES: PackedStringArray = ["en", "ru"]
 const DAMAGE_NUMBER_SCRIPT: GDScript = preload("res://game/spells/damage_number.gd")
@@ -96,6 +103,10 @@ const LEVEL_TARGET_SECONDS: Dictionary[int, float] = {
 @export var level_ring_seconds: float = 0.45
 ## Bot (T-016): presses 4 when at least this many enemies are on the wand line.
 @export var bot_bolt_min_hits: int = 3
+## Bot --auto-cast (T-019, task T-019 step 5): Lightning Bolt with this many enemies on its line …
+@export var bot_line_min_hits: int = 3
+## … Grease and Ice Storm with this many in their zone.
+@export var bot_zone_min_hits: int = 5
 ## Sparkle of a picked crystal (T-015 step 1д), looks.
 @export var gem_sparkle_color: Color = Color(0.7, 1.0, 1.0, 0.7)
 @export var gem_sparkle_radius: float = 16.0
@@ -125,6 +136,8 @@ var bot_subclass: String = "ruin"
 var bot_item: String = HeroItems.WAND
 ## Spells the bot takes on buttons 1 and 3 (T-018: --key1=…, --key3=…; default — the first option).
 var bot_spells: Dictionary[int, String] = {0: ManualCaster.BUTTON_SPELLS[0], 2: ManualCaster.BUTTON_SPELLS[2]}
+## Chromatic Orb element the bot picks on its card (T-019: --orb-element=…, default fire).
+var bot_orb_element: String = ManualCaster.ORB_ELEMENTS[0]
 ## The level waiting for a spell choice before its cards; empty when none (T-018).
 var _spell_entry: Dictionary = {}
 ## Result of the chest being identified now (T-016).
@@ -182,6 +195,7 @@ func _ready() -> void:
 	bot_item = item_from_args(args)
 	for button: int in bot_spells:
 		bot_spells[button] = spell_from_args(args, button)
+	bot_orb_element = orb_element_from_args(args)
 	_player.immortal = immortal
 	run_seed = seed_from_args(args, new_run_seed())
 	Dice.set_seed(run_seed)
@@ -213,6 +227,11 @@ func _ready() -> void:
 	_player.manual_caster.teleported.connect(_on_teleported)
 	_player.manual_caster.burning_hands_released.connect(_on_burning_hands_released)
 	_player.manual_caster.lightning_bolt_released.connect(_on_lightning_bolt_released)
+	_player.manual_caster.orb_struck.connect(_on_orb_struck)
+	_player.manual_caster.orb_leaped.connect(_on_orb_leaped)
+	_player.manual_caster.ice_knife_released.connect(_on_ice_knife_released)
+	_player.manual_caster.grease_created.connect(_on_grease_created)
+	_player.manual_caster.blast_released.connect(_on_blast_released)
 	_player.hurt.connect(_on_player_hurt)
 	_hud.cast_bar.bind(_player.manual_caster)
 	var items: HeroItems = _player.items
@@ -235,8 +254,9 @@ func _ready() -> void:
 		_spawner.skip_to(start_at)
 	_started_at = _spawner.run_time
 	if bot_mode:
-		print("BOT start seed=%d immortal=%s collect_all=%s subclass=%s auto_cast=%s key1=%s key3=%s" % [
-			run_seed, str(immortal), str(collect_all), bot_subclass, str(auto_cast), bot_spells[0], bot_spells[2],
+		print("BOT start seed=%d immortal=%s collect_all=%s subclass=%s auto_cast=%s key1=%s orb_element=%s key3=%s" % [
+			run_seed, str(immortal), str(collect_all), bot_subclass, str(auto_cast), bot_spells[0], bot_orb_element,
+			bot_spells[2],
 		])
 	open_start_choice()
 
@@ -286,8 +306,9 @@ static func seed_from_args(args: PackedStringArray, fallback: int) -> int:
 
 ## Bot --auto-cast (T-013): Thunderwave (button 1) when an enemy touches its circle, Fireball
 ## (button 3) when it has a target; only with a ready slot. Returns the buttons cast this frame.
-## T-018: Burning Hands when an enemy touches its cone (standing — towards the nearest enemy),
-## Lightning Bolt when it has a target (the nearest enemy within the line length).
+## T-018: Burning Hands when an enemy touches its cone (standing — towards the nearest enemy).
+## T-019: Lightning Bolt with bot_line_min_hits on its line; Grease and Ice Storm with bot_zone_min_hits
+## in their zone; Chromatic Orb, Ice Knife, Fireball, Vitriolic Sphere whenever they have a target.
 func bot_auto_cast() -> Array[int]:
 	var caster: ManualCaster = _player.manual_caster
 	var cast: Array[int] = []
@@ -313,11 +334,31 @@ func bot_has_target(id: String) -> bool:
 		"burning_hands":
 			return not caster.enemies_in_cone(at, caster.cone_direction(), _player.spell_caster.radius_for(id),
 				ManualCaster.cone_half_angle(id)).is_empty()
-		"fireball":
-			return caster.fireball_target(at) != null
+		"fireball", "vitriolic_sphere":
+			return caster.area_target(id, at) != null
 		"lightning_bolt":
-			return caster.bolt_target(at) != null
+			return caster.bolt_line_targets(at).size() >= bot_line_min_hits
+		"ice_storm":
+			var target: Enemy = caster.area_target(id, at)
+			return target != null and caster.enemies_in_radius(target.global_position,
+				_player.spell_caster.radius_for(id)).size() >= bot_zone_min_hits
+		"grease":
+			return caster.grease_targets(at).size() >= bot_zone_min_hits
+		"chromatic_orb", "ice_knife":
+			return caster.has_target(id, at)
 	return false
+
+
+## --orb-element=ID from the user arguments (T-019, bot): a Chromatic Orb element, otherwise fire.
+static func orb_element_from_args(args: PackedStringArray) -> String:
+	var prefix: String = "--orb-element="
+	for arg: String in args:
+		if arg.begins_with(prefix):
+			var element: String = arg.trim_prefix(prefix)
+			if ManualCaster.ORB_ELEMENTS.has(element):
+				return element
+			push_warning("Main: unknown %s'%s', using %s" % [prefix, element, ManualCaster.ORB_ELEMENTS[0]])
+	return ManualCaster.ORB_ELEMENTS[0]
 
 
 ## --key1=ID / --key3=ID from the user arguments (T-018, bot): an option of that button
@@ -475,6 +516,32 @@ func _on_burning_hands_released(_origin: Vector2, _direction: Vector2, natural_2
 func _on_lightning_bolt_released(_from: Vector2, _to: Vector2, natural_20: bool) -> void:
 	if not natural_20:
 		play_sound(&"lightning_bolt")
+
+
+## T-019: sounds of the new spells (key 1 — medium, key 3 — loud and a Fireball shake).
+func _on_orb_struck(_target: Enemy, _faces: PackedInt32Array, _amount: int, natural_20: bool) -> void:
+	if not natural_20:
+		play_sound(&"chromatic_orb")
+
+
+func _on_orb_leaped(_from: Vector2, _to: Enemy) -> void:
+	if bot_mode:
+		print("BOT orb leap at %.1f s" % _spawner.run_time)
+
+
+func _on_ice_knife_released(_center: Vector2, natural_20: bool) -> void:
+	if not natural_20:
+		play_sound(&"ice_knife")
+
+
+func _on_grease_created(_pool: GreasePool) -> void:
+	play_sound(&"grease")
+
+
+func _on_blast_released(spell_id: String, _center: Vector2, _radius: float, natural_20: bool) -> void:
+	feel.request_shake(FeelDirector.Level.MAJOR, fireball_shake_strength, fireball_shake_seconds)
+	if not natural_20:
+		play_sound(StringName(spell_id))
 
 
 ## The hero's health is already lower here (Player.take_damage emits hurt after the change).
@@ -720,15 +787,19 @@ func _open_spell_choice(entry: Dictionary, button: int) -> void:
 	_hud.spell_choice_panel.open(entry["level"], button, ManualCaster.options(button))
 	if bot_mode:
 		var index: int = maxi(ManualCaster.options(button).find(bot_spells.get(button, "")), 0)
+		_hud.spell_choice_panel.set_element(bot_orb_element)
 		_hud.spell_choice_panel.choose.call_deferred(index)
 
 
 func _on_spell_chosen(button: int, id: String) -> void:
+	if id == "chromatic_orb":
+		_player.manual_caster.set_orb_element(_hud.spell_choice_panel.element())
 	_player.manual_caster.choose_spell(button, id)
 	var entry: Dictionary = _spell_entry
 	_spell_entry = {}
 	if bot_mode:
-		print("BOT spell choice key %d %s at %.1f s" % [button + 1, id, _spawner.run_time])
+		var element: String = " element %s" % _player.manual_caster.orb_element if id == "chromatic_orb" else ""
+		print("BOT spell choice key %d %s%s at %.1f s" % [button + 1, id, element, _spawner.run_time])
 	if entry.is_empty():
 		return
 	(entry["rewards"] as Array).append({
@@ -966,6 +1037,7 @@ func _exit_tree() -> void:
 	if bot_mode:
 		for line: String in damage_stats.log_lines(_spawner.run_time - _started_at):
 			print(line)
+		print("BOT hp lost total %d" % _player.hp_lost_total)
 		print("BOT end at %.1f s level %d xp collected %d dropped %d alive %s" % [
 			_spawner.run_time, _player.level, _player.experience.total, _xp_dropped,
 			str(not _player.is_dead()),

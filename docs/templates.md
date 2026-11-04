@@ -29,7 +29,7 @@ ID: wizard
 ## Заклинание (строка в data/spells.csv — эту таблицу читает игра)
 Колонки:
 `id, name_en, name_ru, class, circle (0–9), school, trigger (auto|manual), slot_cost,
-cooldown_s, damage_dice, damage_type, area (point|line|circle|cone), radius_px,
+cooldown_s, damage_dice, damage_type, area (point|line|circle|cone|square), radius_px,
 save (none|DEX|CON|WIS…), condition, upgrades (через ;), synergy, source (SRD|own), numbers_from, status`
 - circle 0 = заговор (без ячейки).
 - upgrades: до 5 ступеней, каждая — одно изменение («+1d6 урона», «радиус +20%»).
@@ -39,7 +39,11 @@ save (none|DEX|CON|WIS…), condition, upgrades (через ;), synergy, source 
 - params: особые параметры через `;` в виде `ключ=значение`,
   например `teleport_px=200`, `knockback_px=150`, `homing=true`, `cantrip_scale_lvl=5`.
   T-018: конус (area `cone`) — длина в radius_px, `cone_width_ratio=1` (SRD: ширина = расстояние от героя);
-  линия (area `line`) — `line_length_px=750;line_width_px=38` (SRD: 100 × 5 фт).
+  линия (area `line`) — `line_length_px=750;line_width_px=76` (T-019: 100 × 10 фт, D-041).
+  T-019: квадрат (area `square`, Скольжение) — сторона в radius_px; `duration_s`, `save_every_s`, `prone_s`,
+  `prone_speed`, `crowd_size`. Шар: `projectile_speed`, `leap_px`, `dice_show_s`. Кинжал: `burst_dice`,
+  `burst_type` (радиус взрыва — radius_px). Буря: `cold_dice`, `ground_s`, `ground_slow`. Сфера: `later_dice`,
+  `later_s`. Кнопка 3 по площади: `target_range_px`, `travel_s`.
 - Ручным заклинаниям с уроном на карточках доступно только «+1 кубик урона» (T-006).
 - Автоатакам вместо «+1 кубик» — «кубик крупнее» (T-014, D-034): грань кубика урона растёт
   на ступень d4 → d6 → d8 → d10 → d12; d12 — предел, после него карточка для заклинания не выпадает.

@@ -19,9 +19,11 @@ const QUIET: Array[StringName] = [&"enemy_death", &"gem_pickup", &"hero_hurt"]
 ## T-016: the wand's Lightning Bolt is medium («средний уровень»), so is its crumbling.
 const MEDIUM: Array[StringName] = [
 	&"cast_roll", &"thunderwave", &"teleport", &"level_up", &"dm_roll", &"lightning_bolt", &"item_crumble", &"burning_hands",
+	&"chromatic_orb", &"ice_knife", &"grease",  # T-019: button 1 — medium
 ]
 const LOUD: Array[StringName] = [
 	&"natural_20", &"fireball", &"ogre_spawn", &"boss_spawn", &"victory", &"hero_death",
+	&"ice_storm", &"vitriolic_sphere",  # T-019: button 3 — loud like Fireball
 ]
 
 var _volume_before: float = 0.0
@@ -171,7 +173,8 @@ func test_crystal_chain_rises_in_pitch() -> void:
 	assert_float(Sound.last_pitch(&"gem_pickup")).is_equal_approx(1.0, 0.0001)
 
 
-# (в) Natural 20 on Thunderwave and Fireball: crits on every enemy, but only the natural 20 sound.
+# (в) Natural 20 on button 1 and Fireball: crits, but only the natural 20 sound.
+# T-019: button 1 is Chromatic Orb (D-041): it crits its one target when it lands.
 func test_natural_20_plays_only_its_own_sound() -> void:
 	var main: Node2D = _main()
 	var player: Player = main.get_node("Player") as Player
@@ -191,11 +194,13 @@ func test_natural_20_plays_only_its_own_sound() -> void:
 	assert_int(caster.try_cast(0)).is_equal(ManualCaster.Result.CAST)
 	caster._pending["face"] = 20
 	caster.finish_roll()
-	assert_int(crits.size()).is_equal(3)
+	caster.advance(0.2)  # the orb lands
+	assert_int(crits.size()).is_greater_equal(1)
 	caster.fireball(20, ManualCaster.DiceMode.UP_ONLY, player.global_position)
+	assert_int(crits.size()).is_greater_equal(4)
 	main.end_slow_motion()
 	assert_int(Sound.request_count(&"natural_20")).is_equal(1)
-	assert_int(Sound.request_count(&"thunderwave")).is_equal(0)
+	assert_int(Sound.request_count(&"chromatic_orb")).is_equal(0)
 	assert_int(Sound.request_count(&"fireball")).is_equal(0)
 	# Everything asked for: the die rolling, then the natural 20 itself.
 	assert_int(Sound.total_requests()).is_equal(Sound.request_count(&"cast_roll") + 1)

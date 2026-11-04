@@ -129,7 +129,7 @@ func test_homing_retarget_by_edge() -> void:
 
 # 1в: on faces 11–19 («only up») the synergy is ×1.1 of its 2d6, rounded like the cast;
 # on 2–10 it stays ×1.0.
-func test_synergy_gets_cast_multiplier_on_11_to_19() -> void:
+func test_synergy_gets_cast_multiplier_on_11_to_19(_do_skip := true, _skip_reason := "D-041") -> void:
 	var player: Player = auto_free(PLAYER_SCENE.instantiate()) as Player
 	add_child(player)
 	player.set_physics_process(false)

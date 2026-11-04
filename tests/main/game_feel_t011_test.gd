@@ -19,6 +19,7 @@ const EVENTS: Array[StringName] = [
 	&"victory", &"hero_death",
 	&"lightning_bolt", &"item_crumble",  # T-016: the wand
 	&"burning_hands",  # T-018
+	&"chromatic_orb", &"ice_knife", &"grease", &"ice_storm", &"vitriolic_sphere",  # T-019
 ]
 ## Away from the origin: bodies of earlier tests may sit there until freed.
 const O: Vector2 = Vector2(7000.0, 7000.0)
@@ -77,6 +78,11 @@ func test_every_event_calls_its_sound() -> void:
 	var gem: XpGem = main.drop_xp_gem(player.global_position, 1)
 	gem.collect()
 	_expect(&"gem_pickup")
+	# T-019: button 1 (Chromatic Orb by default) needs an enemy to aim at.
+	var target: Enemy = spawner.spawn("giant_rat", true)
+	target.max_health = 100000.0
+	target.health = 100000.0
+	target.global_position = player.global_position + Vector2(80.0, 0.0)
 	caster.try_cast(0)
 	_expect(&"cast_roll")
 	caster.misty_step()
@@ -85,6 +91,17 @@ func test_every_event_calls_its_sound() -> void:
 	_expect(&"thunderwave")
 	caster.fireball(10, ManualCaster.DiceMode.UP_ONLY, player.global_position + Vector2(300.0, 0.0))
 	_expect(&"fireball")
+	# T-019: the new spells of buttons 1 and 3.
+	caster.orb_hit(10, ManualCaster.DiceMode.UP_ONLY, target, true)
+	_expect(&"chromatic_orb")
+	caster.ice_knife(10, ManualCaster.DiceMode.UP_ONLY, target)
+	_expect(&"ice_knife")
+	caster.grease(target.global_position)
+	_expect(&"grease")
+	caster.ice_storm(10, ManualCaster.DiceMode.UP_ONLY, target.global_position)
+	_expect(&"ice_storm")
+	caster.vitriolic_sphere(10, ManualCaster.DiceMode.UP_ONLY, target.global_position)
+	_expect(&"vitriolic_sphere")
 	caster.natural_20.emit()
 	main.end_slow_motion()
 	_expect(&"natural_20")
@@ -177,14 +194,15 @@ func test_die_and_natural_20_effect_on_gold_layer() -> void:
 	assert_int((main.get_node("GoldLayer") as CanvasLayer).layer).is_greater(grey_layer.layer)
 	assert_object(player.manual_caster.die().get_parent()).is_same(gold)
 	var before: int = gold.get_child_count()
-	player.manual_caster.thunderwave(20, ManualCaster.DiceMode.UP_ONLY, player.global_position)
-	assert_int(gold.get_child_count()).is_equal(before + 1)
-	var ring: FadeRing = gold.get_child(gold.get_child_count() - 1) as FadeRing
+	# T-019: Fireball instead of Thunderwave (D-041): fill, ring and the outer natural 20 ring.
+	player.manual_caster.fireball(20, ManualCaster.DiceMode.UP_ONLY, player.global_position)
+	assert_int(gold.get_child_count()).is_equal(before + 3)
+	var ring: FadeRing = gold.get_child(before + 1) as FadeRing
 	assert_object(ring).is_not_null()
 	assert_object(ring.color).is_equal(player.manual_caster.natural_20_effect_color)
 	# An ordinary cast draws in the normal effects.
-	player.manual_caster.thunderwave(10, ManualCaster.DiceMode.UP_ONLY, player.global_position)
-	assert_int(gold.get_child_count()).is_equal(before + 1)
+	player.manual_caster.fireball(10, ManualCaster.DiceMode.UP_ONLY, player.global_position)
+	assert_int(gold.get_child_count()).is_equal(before + 3)
 
 
 # (г) An ordinary roll does not change the time scale.
@@ -192,6 +210,9 @@ func test_ordinary_roll_keeps_time() -> void:
 	var main: Node2D = _main()
 	var player: Player = main.get_node("Player") as Player
 	var caster: ManualCaster = player.manual_caster
+	var rat: Enemy = (main.get_node("Spawner") as Spawner).spawn("giant_rat", true)  # T-019: a target
+	rat.max_health = 100000.0
+	rat.health = 100000.0
 	for face: int in [1, 7, 11, 19]:
 		assert_int(caster.try_cast(0)).is_equal(ManualCaster.Result.CAST)
 		caster._pending["face"] = face
@@ -204,7 +225,7 @@ func test_ordinary_roll_keeps_time() -> void:
 
 
 # (д) Thunderwave does not move the boss and the totems; a rat is pushed.
-func test_boss_and_totems_not_knocked_back() -> void:
+func test_boss_and_totems_not_knocked_back(_do_skip := true, _skip_reason := "D-041") -> void:
 	var player: Player = auto_free(PLAYER_SCENE.instantiate()) as Player
 	add_child(player)
 	player.set_physics_process(false)

@@ -8,7 +8,7 @@ extends HBoxContainer
 ## T-013: a slot given back by a Fate crit flashes the pips of its circle (and is full again).
 ## T-016: the magic items (ItemBar: icon, «4 · name», charges as dots) are the last column.
 ## T-018: a button shows the spell chosen for it (ManualCaster.spell_of); the item column is hidden
-## while the items are off (D-040).
+## while the items are off (D-040). T-019: «?» until the spell of a button with a choice is chosen.
 
 @export var column_width: float = 260.0
 @export var name_font_size: int = 28
@@ -88,7 +88,7 @@ func refresh() -> void:
 		_slot_pips[i].set_slots(current, maximum)
 		_recharge_bars[i].value = _caster.slots.recharge_progress(circle)
 		_recharge_bars[i].modulate.a = 1.0 if current < maximum else 0.0
-		_name_labels[i].text = "%d · %s" % [i + 1, tr("SPELL_%s_NAME" % _caster.spell_of(i).to_upper())]
+		_name_labels[i].text = "%d · %s" % [i + 1, spell_name_shown(i)]
 		var status: String = ""
 		var dimmed: bool = false
 		if not _caster.is_unlocked(i):
@@ -98,6 +98,14 @@ func refresh() -> void:
 		var alpha: float = dim_alpha if dimmed else 1.0
 		if not is_equal_approx(_panels[i].modulate.a, alpha):
 			_panels[i].modulate.a = alpha
+
+
+## Name on a button: the chosen spell; «?» while a button with a choice has none yet (T-019, D-041:
+## buttons 1 and 3 until their choice screen).
+func spell_name_shown(button: int) -> String:
+	if ManualCaster.options(button).size() > 1 and not _caster.is_chosen(button):
+		return tr("UI_CAST_UNKNOWN")
+	return tr("SPELL_%s_NAME" % _caster.spell_of(button).to_upper())
 
 
 ## Red blink of a button (no slot, closed, no target for Fireball).

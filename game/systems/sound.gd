@@ -64,6 +64,13 @@ const SOUNDS: Dictionary[StringName, Dictionary] = {
 	&"lightning_bolt": {"file": "thunderwave.ogg", "tier": Tier.MEDIUM, "voices": 2, "pitch": 0.05, "base_pitch": 1.6, "trim_db": -2.4},
 	# T-018: Burning Hands — the Fireball file pitched up, medium (not louder than Fireball).
 	&"burning_hands": {"file": "fireball.ogg", "tier": Tier.MEDIUM, "voices": 2, "pitch": 0.05, "base_pitch": 1.4, "trim_db": -2.1},
+	# T-019 (D-041): the new spells reuse the files already in the project, pitched (no new files):
+	# key 1 — medium, key 3 — loud like Fireball.
+	&"chromatic_orb": {"file": "fireball.ogg", "tier": Tier.MEDIUM, "voices": 2, "pitch": 0.05, "base_pitch": 1.8, "trim_db": -2.1},
+	&"ice_knife": {"file": "enemy_death.ogg", "tier": Tier.MEDIUM, "voices": 2, "pitch": 0.05, "base_pitch": 1.5, "trim_db": -4.8},
+	&"grease": {"file": "teleport.wav", "tier": Tier.MEDIUM, "voices": 1, "pitch": 0.04, "base_pitch": 0.6, "trim_db": -1.7},
+	&"ice_storm": {"file": "thunderwave.ogg", "tier": Tier.LOUD, "voices": 2, "pitch": 0.05, "base_pitch": 0.75, "trim_db": -2.4},
+	&"vitriolic_sphere": {"file": "fireball.ogg", "tier": Tier.LOUD, "voices": 2, "pitch": 0.05, "base_pitch": 0.7, "trim_db": -2.1},
 	&"item_crumble": {"file": "enemy_death.ogg", "tier": Tier.MEDIUM, "voices": 1, "pitch": 0.0, "base_pitch": 0.55, "trim_db": -4.8},
 	&"natural_20": {"file": "natural_20.ogg", "tier": Tier.LOUD, "voices": 1, "pitch": 0.0, "base_pitch": 1.0, "trim_db": -1.8},
 	&"fireball": {"file": "fireball.ogg", "tier": Tier.LOUD, "voices": 2, "pitch": 0.05, "base_pitch": 0.9, "trim_db": -2.1},

@@ -55,6 +55,9 @@ const RUIN_DAMAGE_TYPES: PackedStringArray = ["fire", "lightning"]
 var health: int = 0
 ## Bot flag --immortal (T-008): take_damage changes nothing. False in a normal game.
 var immortal: bool = false
+## Health the hero lost this run (T-019, bot «BOT hp lost»); with --immortal — what it would have
+## lost (every hit counted at full, nothing applied).
+var hp_lost_total: int = 0
 var level: int = 1
 ## Subclass id, "" until chosen on SUBCLASS_LEVEL (T-013: ruin or fate).
 var subclass: String = ""
@@ -121,8 +124,12 @@ static func compute_velocity(direction: Vector2, speed: float) -> Vector2:
 
 ## Lowers health by amount; at 0 emits died once. A dead or immortal hero takes no more damage.
 func take_damage(amount: int) -> void:
-	if is_dead() or amount <= 0 or immortal:
+	if is_dead() or amount <= 0:
 		return
+	if immortal:
+		hp_lost_total += amount
+		return
+	hp_lost_total += mini(amount, health)
 	health = maxi(health - amount, 0)
 	_hurt_left = hurt_flash_seconds
 	queue_redraw()

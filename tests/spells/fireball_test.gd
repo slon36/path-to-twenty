@@ -179,7 +179,7 @@ func test_natural_20_doubles_dice() -> void:
 
 
 # (а) Thunderwave reads the enemy's save_bonus field: +100 always saves, −100 never does.
-func test_thunderwave_uses_enemy_save_bonus() -> void:
+func test_thunderwave_uses_enemy_save_bonus(_do_skip := true, _skip_reason := "D-041") -> void:
 	var caster: ManualCaster = _player().manual_caster
 	var sure: Enemy = _rat(Vector2(40.0, 0.0))
 	var never: Enemy = _rat(Vector2(-40.0, 0.0))
@@ -195,7 +195,7 @@ func test_thunderwave_uses_enemy_save_bonus() -> void:
 
 # (е) Synergy: Thunderwave on a Burning enemy always adds 2d6 fire (rolled once per cast,
 # right after the 2d8), shown as a separate SYNERGY hit; a not Burning enemy gets nothing.
-func test_synergy_only_on_burning_always_2d6() -> void:
+func test_synergy_only_on_burning_always_2d6(_do_skip := true, _skip_reason := "D-041") -> void:
 	var caster: ManualCaster = _player().manual_caster
 	for seed_value: int in 50:
 		var burning: Enemy = _rat(Vector2(40.0, 0.0))
@@ -228,7 +228,7 @@ func test_synergy_only_on_burning_always_2d6() -> void:
 
 
 # (е) Without any Burning enemy no synergy dice are rolled and no SYNERGY hit appears.
-func test_no_synergy_without_burning() -> void:
+func test_no_synergy_without_burning(_do_skip := true, _skip_reason := "D-041") -> void:
 	var caster: ManualCaster = _player().manual_caster
 	var rat: Enemy = _rat(Vector2(40.0, 0.0))
 	var styles: Array[Enemy.HitStyle] = []
@@ -239,7 +239,7 @@ func test_no_synergy_without_burning() -> void:
 
 
 # T-008 (а): with Ruin (level 3) the synergy is 2d6+2 — the fire bonus of the hero.
-func test_synergy_gets_ruin_bonus() -> void:
+func test_synergy_gets_ruin_bonus(_do_skip := true, _skip_reason := "D-041") -> void:
 	var player: Player = _player(3)
 	player.choose_subclass("ruin")  # T-013: chosen on level 3, not automatic
 	var caster: ManualCaster = player.manual_caster
@@ -260,7 +260,7 @@ func test_synergy_gets_ruin_bonus() -> void:
 
 # T-008 (а): a natural 20 of the cast doubles the synergy dice too (4d6+2 with Ruin); the +2 is
 # not doubled. Without Ruin (level 1) it is 4d6.
-func test_synergy_doubles_dice_on_natural_20() -> void:
+func test_synergy_doubles_dice_on_natural_20(_do_skip := true, _skip_reason := "D-041") -> void:
 	for level: int in [1, 3]:
 		var player: Player = _player(level)
 		if level >= 3:
