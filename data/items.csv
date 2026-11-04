@@ -1,0 +1,3 @@
+id,name_en,name_ru,rarity,charges_max,regain,key,damage_dice,save,dc,area_px,source,numbers_from,status,params
+wand_of_lightning_bolts,Wand of Lightning Bolts,Палочка молний,uncommon,7,1d6@dm_roll,use_item,8d6,DEX,15,750x38,SRD 5.2.1,"prototype.md §4a, tools/magic_items.py, стартовое",в прототипе,damage_type=lightning;cooldown_s=1;last_charge_break_face=1;last_charge_regain_nat20=1d6+1
+staff_of_power,Staff of Power,Посох силы,very_rare,20,none,use_item_hold,,DEX,17,225,SRD 5.2.1,"prototype.md §4a, tools/magic_items.py, стартовое",только данные (поведение — T-017),damage_taken=0.84;hold_s=1;retribution_per_charge=4;self_damage_faces=1-10;self_damage=10
