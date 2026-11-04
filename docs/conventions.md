@@ -1,5 +1,5 @@
 # Conventions — соглашения по коду Godot
-_Версия: 1.9 · обновлено: 2026-11-04 · основание: D-001, D-003, D-023 · правки по отчётам T-001…T-010_
+_Версия: 2.0 · обновлено: 2026-11-04 · основание: D-001, D-003, D-023 · правки по отчётам T-001…T-011_
 
 > Как устроен проект, чтобы любой файл находился за секунду, а Claude Code писал единообразно.
 > Значения с пометкой «стартовое» — проверим в прототипе и поправим.
@@ -11,7 +11,7 @@ CLAUDE.md
 game/                  ← всё игровое, по фичам: сцена и её скрипт рядом
   main/                  main.tscn, main.gd — точка входа
   player/                player.tscn, player.gd
-  enemies/               enemy, spawner, кристаллы; boss.gd, totem.gd (босс и тотемы),
+  enemies/               enemy, spawner, кристаллы; bone_warden.gd, bone_totem.gd (босс и тотемы),
                          death_burst.gd (частицы смерти врага)
   spells/                spell_caster.gd (автоатаки), manual_caster.gd (ручные), spell_slots.gd (ячейки),
                          cast_die.gd (кубик над героем), fade_ring.gd (волна), fireball_shot.gd, projectile.tscn
@@ -143,6 +143,9 @@ docs/                  ← документы дизайна (главная к�
   - `--collect-all` — опыт убитого врага засчитывается сразу, без кристалла (темп «идеального сбора»).
   Пример: `godot --headless --path . --fixed-fps 60 --quit-after 21600 -- --bot --immortal --collect-all --seed=1`.
   Бот печатает и появление элиты (`BOT elite ogre spawned at …`) и её смерть (`… died at … after … s`).
+- Без окна (тесты, бот, дымовой запуск) звук не отправляется в аудиосервер — только учитывается.
+- Звуки собираются из .sfxr (gdfxr); tools/make_sounds.gd пересоздаёт их — запускать перед импортом,
+  если звуки менялись.
 - На Mac `godot` = `/Applications/Godot.app/Contents/MacOS/Godot`.
   В редакторе тесты запускаются из панели GdUnit (плагин включён в project.godot).
 
