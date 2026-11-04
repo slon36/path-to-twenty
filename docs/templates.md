@@ -1,5 +1,5 @@
 # Templates — шаблоны контента
-_Версия: 1.8 · обновлено: 2026-11-04 · правки по T-002…T-016_
+_Версия: 1.9 · обновлено: 2026-11-04 · правки по T-002…T-017_
 
 > Любой новый контент описывается по этим шаблонам — так документы остаются единообразными,
 > а Claude Code может переносить их в данные игры без догадок.
@@ -97,7 +97,7 @@ area_px, source, numbers_from, status, params`.
 - source — `SRD 5.2.1`; numbers_from — откуда числа; status — `в прототипе` / `только данные`.
 - params — числа через `;` (как у заклинаний). Ключи палочки: `damage_type`, `cooldown_s` (пауза между
   нажатиями), `last_charge_break_face` (грань, на которой предмет рассыпается), `last_charge_regain_nat20`
-  (заряды на 20). Посох (данные для T-017): `damage_taken`, `hold_s`, `retribution_per_charge`,
+  (заряды на 20). Посох (T-017): `damage_taken`, `hold_s`, `retribution_per_charge`,
   `self_damage_faces`, `self_damage`.
 - Название и фраза роли для экрана выбора — ключи ITEM_<ID>_NAME / ITEM_<ID>_DESC. Порядок карточек —
   порядок строк в items.csv.
