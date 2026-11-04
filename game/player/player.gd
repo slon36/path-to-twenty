@@ -12,6 +12,8 @@ extends CharacterBody2D
 ## choose_subclass from data/subclasses.csv: Ruin — +2 fire and lightning (direct hits); Fate —
 ## manual casts crit on 16–20, a crit gives the slot back, circle 1 slots recharge in 12 s.
 ## T-016: magic items of the ogre chest and button 4 — child HeroItems (D-039).
+## T-017: a hit goes through HeroItems.damage_after_staff (Staff of Power ×0.84); damage_taken_total
+## counts the health lost — with --immortal the health the hero would have lost (bot comparison).
 
 signal health_changed(current: int, maximum: int)
 signal died
@@ -55,6 +57,8 @@ const RUIN_DAMAGE_TYPES: PackedStringArray = ["fire", "lightning"]
 var health: int = 0
 ## Bot flag --immortal (T-008): take_damage changes nothing. False in a normal game.
 var immortal: bool = false
+## Health lost this run after the staff (T-017); counted with --immortal too (would-be loss).
+var damage_taken_total: int = 0
 var level: int = 1
 ## Subclass id, "" until chosen on SUBCLASS_LEVEL (T-013: ruin or fate).
 var subclass: String = ""
@@ -119,10 +123,16 @@ static func compute_velocity(direction: Vector2, speed: float) -> Vector2:
 	return direction.limit_length(1.0) * speed
 
 
-## Lowers health by amount; at 0 emits died once. A dead or immortal hero takes no more damage.
+## Lowers health by amount (the Staff of Power reduces it, T-017); at 0 emits died once.
+## A dead hero takes no more damage; an immortal one only counts it (damage_taken_total).
 func take_damage(amount: int) -> void:
-	if is_dead() or amount <= 0 or immortal:
+	if is_dead() or amount <= 0:
 		return
+	amount = items.damage_after_staff(amount)
+	if immortal:
+		damage_taken_total += amount
+		return
+	damage_taken_total += mini(amount, health)
 	health = maxi(health - amount, 0)
 	_hurt_left = hurt_flash_seconds
 	queue_redraw()

@@ -52,6 +52,10 @@ extends Node2D
 ## HeroItems use the item on 4; every DM Roll adds wand charges. Bot: takes the chest at once,
 ## `--item=wand|power` picks the item (default wand), presses 4 when bot_bolt_min_hits enemies are
 ## on the line. Log: «BOT chest roll …», «BOT item …»; the wand damage is the source item_wand.
+## T-017: Staff of Power — hold 4 for 1 s: Retributive Strike, loud (sound, Fireball shake; a natural
+## 20 — the golden world and only its own sound). Bot `--item=power` breaks the staff when
+## bot_staff_min_enemies are in its circle or the hero's health is below bot_staff_low_health.
+## Log: «BOT item break roll …» (source item_staff) and «BOT hp lost total X after chest Y».
 
 const LOCALES: PackedStringArray = ["en", "ru"]
 const DAMAGE_NUMBER_SCRIPT: GDScript = preload("res://game/spells/damage_number.gd")
@@ -90,6 +94,10 @@ const LEVEL_TARGET_SECONDS: Dictionary[int, float] = {
 @export var level_ring_seconds: float = 0.45
 ## Bot (T-016): presses 4 when at least this many enemies are on the wand line.
 @export var bot_bolt_min_hits: int = 3
+## Bot (T-017): breaks the staff when this many enemies touch its circle (225 px) …
+@export var bot_staff_min_enemies: int = 12
+## … or the hero's health is below this share of the maximum.
+@export var bot_staff_low_health: float = 0.3
 ## Sparkle of a picked crystal (T-015 step 1д), looks.
 @export var gem_sparkle_color: Color = Color(0.7, 1.0, 1.0, 0.7)
 @export var gem_sparkle_radius: float = 16.0
@@ -135,6 +143,8 @@ var _xp_dropped: int = 0
 var damage_stats: DamageStats = DamageStats.new()
 ## Run time when this run started (after --start-at), s: the dps of damage_stats counts from here.
 var _started_at: float = 0.0
+## Health the hero had lost when the first chest item was chosen (T-017); −1 before it.
+var _hp_lost_at_chest: int = -1
 ## Slow motion of a natural 20 is running (T-011).
 var _slow_motion: bool = false
 ## Real-time timer of the slow motion in progress (a new natural 20 restarts it).
@@ -208,6 +218,7 @@ func _ready() -> void:
 	items.item_crumbled.connect(_on_item_crumbled)
 	items.natural_20.connect(_on_natural_20)
 	items.charges_regained.connect(_on_charges_regained)
+	items.retribution.connect(_on_retribution)
 	_hud.cast_bar.item_bar.bind(items)
 	_hud.item_panel.items_chosen.connect(_on_items_chosen)
 	_dm_roll.spawner = _spawner
@@ -290,8 +301,12 @@ func bot_auto_cast() -> Array[int]:
 
 ## Bot (T-016): presses 4 when the wand line has bot_bolt_min_hits enemies or more and the wand
 ## is ready. Returns true when it used the wand this frame.
+## T-017: with the staff it starts the hold (1 s) when bot_staff_min_enemies touch the strike circle
+## or health < bot_staff_low_health of the maximum (with --immortal health never drops).
 func bot_use_item() -> bool:
 	var items: HeroItems = _player.items
+	if items.has_item(HeroItems.STAFF) and not items.is_holding() and bot_wants_strike():
+		items.begin_hold()
 	if not items.has_item(HeroItems.WAND) or items.charges(HeroItems.WAND) < 1:
 		return false
 	if items.cooldown_left() > 0.0 or items.is_rolling():
@@ -299,6 +314,14 @@ func bot_use_item() -> bool:
 	if items.wand_line_targets(_player.global_position).size() < bot_bolt_min_hits:
 		return false
 	return items.try_use() == HeroItems.Result.USED
+
+
+## Bot (T-017): the moment to break the staff — a crowd in its circle or low health.
+func bot_wants_strike() -> bool:
+	if _player.health < _player.max_health * bot_staff_low_health:
+		return true
+	var near: Array[Enemy] = Enemy.in_radius(get_tree(), _player.global_position, HeroItems.retribution_radius())
+	return near.size() >= bot_staff_min_enemies
 
 
 ## --item=wand|power from the user arguments (T-016, bot): the item id, otherwise the wand.
@@ -721,6 +744,8 @@ func _on_items_chosen(ids: PackedStringArray) -> void:
 	var half: bool = _chest_result == ItemChest.Identify.HALF
 	for id: String in ids:
 		var charges: int = _player.items.add_item(id, half)
+		if _hp_lost_at_chest < 0:
+			_hp_lost_at_chest = _player.damage_taken_total
 		if bot_mode:
 			print("BOT item chosen %s charges %d/%d at %.1f s" % [
 				id, charges, HeroItems.max_charges(id), _spawner.run_time,
@@ -735,6 +760,24 @@ func _on_bolt_fired(_from: Vector2, _to: Vector2, hits: int) -> void:
 	play_sound(&"lightning_bolt")
 	if bot_mode:
 		print("BOT item wand bolt hits %d at %.1f s" % [hits, _spawner.run_time])
+
+
+## Retributive Strike (T-017): loud — Fireball's shake and its own loud sound; on a natural 20
+## only the natural 20 sound (as Fireball, T-012).
+func _on_retribution(face: int, amount: int, hits: int, _self_damage: int, _center: Vector2, _radius: float) -> void:
+	feel.request_shake(FeelDirector.Level.MAJOR, fireball_shake_strength, fireball_shake_seconds)
+	if not Dice.is_nat20(face):
+		play_sound(&"retribution")
+	if bot_mode:
+		print("BOT item break roll %d enemies %d damage %d at %.1f s" % [face, hits, amount, _spawner.run_time])
+
+
+## «BOT hp lost total X after chest Y» (T-017): health lost in the run and since the first item
+## was chosen («none» without a chest); with --immortal — what the hero would have lost.
+func hp_lost_line() -> String:
+	var total: int = _player.damage_taken_total
+	var after: String = "none" if _hp_lost_at_chest < 0 else str(total - _hp_lost_at_chest)
+	return "BOT hp lost total %d after chest %s" % [total, after]
 
 
 func _on_last_charge_rolled(id: String, face: int) -> void:
@@ -859,6 +902,7 @@ func _exit_tree() -> void:
 	if bot_mode:
 		for line: String in damage_stats.log_lines(_spawner.run_time - _started_at):
 			print(line)
+		print(hp_lost_line())
 		print("BOT end at %.1f s level %d xp collected %d dropped %d alive %s" % [
 			_spawner.run_time, _player.level, _player.experience.total, _xp_dropped,
 			str(not _player.is_dead()),

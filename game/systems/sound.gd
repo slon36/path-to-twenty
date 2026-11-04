@@ -62,6 +62,8 @@ const SOUNDS: Dictionary[StringName, Dictionary] = {
 	# already in the project, pitched up / down (no new files).
 	&"lightning_bolt": {"file": "thunderwave.ogg", "tier": Tier.MEDIUM, "voices": 2, "pitch": 0.05, "base_pitch": 1.6, "trim_db": -2.4},
 	&"item_crumble": {"file": "enemy_death.ogg", "tier": Tier.MEDIUM, "voices": 1, "pitch": 0.0, "base_pitch": 0.55, "trim_db": -4.8},
+	# T-017: Retributive Strike — loud as Fireball, the same Kenney file lower (no new files).
+	&"retribution": {"file": "fireball.ogg", "tier": Tier.LOUD, "voices": 1, "pitch": 0.0, "base_pitch": 0.7, "trim_db": -2.1},
 	&"natural_20": {"file": "natural_20.ogg", "tier": Tier.LOUD, "voices": 1, "pitch": 0.0, "base_pitch": 1.0, "trim_db": -1.8},
 	&"fireball": {"file": "fireball.ogg", "tier": Tier.LOUD, "voices": 2, "pitch": 0.05, "base_pitch": 0.9, "trim_db": -2.1},
 	&"ogre_spawn": {"file": "ogre_spawn.ogg", "tier": Tier.LOUD, "voices": 1, "pitch": 0.0, "base_pitch": 0.8, "trim_db": -2.1},

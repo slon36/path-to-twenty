@@ -3,14 +3,17 @@ extends VBoxContainer
 ## Magic items in the HUD (T-016, prototype.md §4a): next to the spell buttons, one row per held
 ## item — its icon, «4 · Wand of Lightning Bolts» and the charges as dots. Hidden without items.
 ## A press of 4 that did nothing blinks the rows red (as CastBar).
+## T-017: the staff row reads «Hold 4 · Staff of Power» and shows its passive «−16%» (UI_ITEM_STAFF_WARD).
 
 @export var icon_size: float = 56.0
 @export var name_font_size: int = 24
+@export var ward_font_size: int = 26
+@export var ward_color: Color = Color(0.8, 0.65, 1.0)
 @export var blink_color: Color = Color(1.0, 0.25, 0.25)
 @export var blink_seconds: float = 0.3
 
 var _items: HeroItems = null
-## Per row: {"id", "panel", "name", "pips"}.
+## Per row: {"id", "panel", "name", "pips", "ward"} (ward — the staff's «−16%» label or null).
 var _rows: Array[Dictionary] = []
 
 
@@ -57,6 +60,14 @@ func charges_shown(id: String) -> String:
 	return ""
 
 
+## The staff passive shown in its row (tests): «−16%»; "" when not shown.
+func ward_shown(id: String) -> String:
+	for item_row: Dictionary in _rows:
+		if item_row["id"] == id and item_row["ward"] != null:
+			return (item_row["ward"] as Label).text
+	return ""
+
+
 func name_shown(id: String) -> String:
 	for item_row: Dictionary in _rows:
 		if item_row["id"] == id:
@@ -84,8 +95,10 @@ func refresh() -> void:
 	for item_row: Dictionary in _rows:
 		var id: String = item_row["id"]
 		(item_row["pips"] as ChargePips).set_charges(_items.charges(id), HeroItems.max_charges(id))
-		var key_text: String = "4 · " if id == HeroItems.WAND else ""
+		var key_text: String = "4 · " if id == HeroItems.WAND else tr("UI_ITEM_HOLD_KEY") + " · "
 		(item_row["name"] as Label).text = key_text + tr("ITEM_%s_NAME" % id.to_upper())
+		if item_row["ward"] != null:
+			(item_row["ward"] as Label).text = tr("UI_ITEM_STAFF_WARD") % HeroItems.staff_reduction_percent()
 
 
 func is_blinking() -> bool:
@@ -130,4 +143,13 @@ func _build_row(id: String) -> void:
 	var pips: ChargePips = ChargePips.new()
 	pips.color = ItemIcon.COLORS.get(id, Color.WHITE)
 	list.add_child(pips)
-	_rows.append({"id": id, "panel": panel, "name": name_label, "pips": pips})
+	var ward: Label = null
+	if id == HeroItems.STAFF:
+		ward = Label.new()
+		ward.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		ward.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		ward.add_theme_font_size_override("font_size", ward_font_size)
+		ward.add_theme_color_override("font_color", ward_color)
+		ward.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		line.add_child(ward)
+	_rows.append({"id": id, "panel": panel, "name": name_label, "pips": pips, "ward": ward})

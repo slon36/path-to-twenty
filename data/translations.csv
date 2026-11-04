@@ -96,3 +96,5 @@ UI_ITEM_HINT,Click a card or press 1 / 2,Нажмите на карточку и
 UI_ITEM_BOTH_HINT,Click a card or press 1 / 2 to take both,"Нажмите на карточку или 1 / 2, чтобы взять оба"
 UI_ITEM_CHARGES,Charges: %d / %d,Заряды: %d / %d
 UI_HINT_ITEM,4 — use item,4 — использовать предмет
+UI_ITEM_HOLD_KEY,Hold 4,Удерживать 4
+UI_ITEM_STAFF_WARD,−%d%% damage taken,−%d%% получаемого урона
