@@ -31,6 +31,9 @@ extends Node2D
 ## a shake and the natural 20 sound. The run timer slows with everything else. No text.
 ## A hit makes an enemy white (Enemy), a death — a burst of particles in its colour (DeathBurst);
 ## a hurt hero turns red (Player) and the screen edges go red (Hud.hurt_edges).
+## T-012: sounds by importance (Sound.Tier): auto attack hits (plain and crit) make no sound;
+## a natural 20 has only its own sound — the spell's sound (Thunderwave, Fireball) is not played
+## then; Misty Step plays «teleport».
 
 const LOCALES: PackedStringArray = ["en", "ru"]
 const DAMAGE_NUMBER_SCRIPT: GDScript = preload("res://game/spells/damage_number.gd")
@@ -122,6 +125,7 @@ func _ready() -> void:
 	_player.manual_caster.exploded.connect(_on_exploded)
 	_player.manual_caster.roll_started.connect(_on_roll_started)
 	_player.manual_caster.thunderwave_released.connect(_on_thunderwave_released)
+	_player.manual_caster.teleported.connect(_on_teleported)
 	_player.hurt.connect(_on_player_hurt)
 	_hud.cast_bar.bind(_player.manual_caster)
 	_dm_roll.spawner = _spawner
@@ -235,17 +239,24 @@ func _on_natural_20() -> void:
 	start_slow_motion()
 
 
-func _on_exploded(_center: Vector2, _radius: float, _natural_20: bool) -> void:
+## T-012: on a natural 20 only the natural 20 sound plays (end_slow_motion), not the spell's.
+func _on_exploded(_center: Vector2, _radius: float, natural_20: bool) -> void:
 	_camera.shake(fireball_shake_strength, fireball_shake_seconds)
-	play_sound(&"fireball")
+	if not natural_20:
+		play_sound(&"fireball")
 
 
 func _on_roll_started(_spell_id: String) -> void:
 	play_sound(&"cast_roll")
 
 
-func _on_thunderwave_released(_center: Vector2, _radius: float, _natural_20: bool) -> void:
-	play_sound(&"thunderwave")
+func _on_thunderwave_released(_center: Vector2, _radius: float, natural_20: bool) -> void:
+	if not natural_20:
+		play_sound(&"thunderwave")
+
+
+func _on_teleported(_from: Vector2, _to: Vector2) -> void:
+	play_sound(&"teleport")
 
 
 func _on_player_hurt(_amount: int) -> void:
@@ -417,8 +428,8 @@ func _on_enemy_died(enemy: Enemy) -> void:
 			])
 
 
+## T-012: hits are silent (plain and crit): only the damage number.
 func _on_enemy_damaged(enemy: Enemy, amount: int, is_crit: bool, style: Enemy.HitStyle) -> void:
-	play_sound(&"crit" if is_crit else &"hit")
 	show_damage_number(enemy.global_position, amount, is_crit, style == Enemy.HitStyle.SYNERGY,
 		style == Enemy.HitStyle.BLOCKED)
 

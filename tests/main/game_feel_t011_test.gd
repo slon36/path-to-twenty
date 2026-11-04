@@ -3,17 +3,18 @@ extends GdUnitTestSuite
 ## sound (б); a natural 20 sets the time scale to 0.2 and back to 1.0 after 0.4 s of real time (в);
 ## an ordinary roll leaves the time alone (г); the boss and the totems are not moved by
 ## Thunderwave (д); the dice mode notice does not touch the elite plaque (е).
-## Also: hit voices are capped at 8, the pitch shift does not change the run's rolls, the white
+## Also: voices are capped per sound, the pitch shift does not change the run's rolls, the white
 ## hit flash, the death burst and the red hurt flash.
+## T-012: hits are silent (no hit / crit sounds), Misty Step has its sound, the bus starts at −10 dB.
 
 const MAIN_SCENE: PackedScene = preload("res://game/main/main.tscn")
 const PLAYER_SCENE: PackedScene = preload("res://game/player/player.tscn")
 const BOSS_SCENE: PackedScene = preload("res://game/enemies/bone_warden.tscn")
 const TOTEM_SCENE: PackedScene = preload("res://game/enemies/bone_totem.tscn")
 const ENEMY_SCENE: PackedScene = preload("res://game/enemies/enemy.tscn")
-## The 15 sounds of T-011 step 1.
+## The sounds of T-011 step 1 without the hits (T-012: silent), with the Misty Step one (T-012).
 const EVENTS: Array[StringName] = [
-	&"hit", &"crit", &"enemy_death", &"hero_hurt", &"gem_pickup", &"level_up", &"cast_roll",
+	&"enemy_death", &"hero_hurt", &"gem_pickup", &"level_up", &"cast_roll", &"teleport",
 	&"natural_20", &"thunderwave", &"fireball", &"dm_roll", &"ogre_spawn", &"boss_spawn",
 	&"victory", &"hero_death",
 ]
@@ -52,7 +53,7 @@ func test_every_event_has_a_sound() -> void:
 	for id: StringName in EVENTS:
 		assert_bool(Sound.has_sound(id)).override_failure_message("no sound for %s" % id).is_true()
 	assert_int(AudioServer.get_bus_index(Sound.BUS)).is_greater(0)
-	assert_float(Sound.volume()).is_equal_approx(0.8, 0.001)
+	assert_float(Sound.volume_db()).is_equal_approx(-10.0, 0.001)
 
 
 # (а) Each event in the game calls its sound.
@@ -66,10 +67,6 @@ func test_every_event_calls_its_sound() -> void:
 	var rat: Enemy = spawner.spawn("giant_rat", true)
 	rat.max_health = 100.0
 	rat.health = 100.0
-	rat.take_damage(1)
-	_expect(&"hit")
-	rat.take_damage(1, true)
-	_expect(&"crit")
 	rat.take_damage(1000)
 	_expect(&"enemy_death")
 	player.take_damage(1)
@@ -79,6 +76,8 @@ func test_every_event_calls_its_sound() -> void:
 	_expect(&"gem_pickup")
 	caster.try_cast(0)
 	_expect(&"cast_roll")
+	caster.misty_step()
+	_expect(&"teleport")
 	caster.thunderwave(10, ManualCaster.DiceMode.UP_ONLY, player.global_position)
 	_expect(&"thunderwave")
 	caster.fireball(10, ManualCaster.DiceMode.UP_ONLY, player.global_position + Vector2(300.0, 0.0))
@@ -110,11 +109,11 @@ func _expect(id: StringName) -> void:
 	assert_int(Sound.request_count(id)).override_failure_message("%s was not played" % id).is_greater(0)
 
 
-func test_hits_play_at_most_8_at_once() -> void:
-	for i: int in 12:
-		Sound.play(&"hit")
-	assert_int(Sound.request_count(&"hit")).is_equal(12)
-	assert_int(Sound.voices_playing(&"hit")).is_equal(8)
+func test_fireball_plays_at_most_2_at_once() -> void:
+	for i: int in 5:
+		Sound.play(&"fireball")
+	assert_int(Sound.request_count(&"fireball")).is_equal(5)
+	assert_int(Sound.voices_playing(&"fireball")).is_equal(2)
 
 
 func test_pitch_shift_does_not_change_rolls() -> void:
@@ -123,7 +122,7 @@ func test_pitch_shift_does_not_change_rolls() -> void:
 	Dice.set_seed(77)
 	var with_sounds: Array[int] = []
 	for i: int in 3:
-		Sound.play(&"hit")
+		Sound.play(&"enemy_death")
 		with_sounds.append(Dice.d20())
 	assert_array(with_sounds).is_equal(plain)
 

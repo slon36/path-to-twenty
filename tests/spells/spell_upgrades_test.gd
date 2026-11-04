@@ -75,8 +75,8 @@ func test_cooldown_upgrade_changes_cooldown() -> void:
 
 func test_radius_upgrade_only_for_radius_spells() -> void:
 	var caster: SpellCaster = _caster()
-	assert_float(caster.radius_for("shocking_grasp")).is_equal(90.0)
-	assert_float(caster.radius_for("shocking_grasp", 1)).is_equal_approx(108.0, 0.0001)
+	assert_float(caster.radius_for("shocking_grasp")).is_equal(110.0)
+	assert_float(caster.radius_for("shocking_grasp", 1)).is_equal_approx(132.0, 0.0001)
 	assert_float(caster.radius_for("fire_bolt")).is_equal(0.0)
 	assert_bool(caster.upgrade("fire_bolt", SpellCaster.UPGRADE_RADIUS)).is_false()
 

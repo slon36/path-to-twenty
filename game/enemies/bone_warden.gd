@@ -70,6 +70,7 @@ var _age: float = 0.0
 
 func _init() -> void:
 	immovable = true
+	moves_while_shocked = true  # T-012: Shocked takes only its contact damage
 
 
 func _ready() -> void:

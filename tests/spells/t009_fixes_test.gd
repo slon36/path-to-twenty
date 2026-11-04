@@ -52,10 +52,10 @@ func _projectiles() -> Array[Projectile]:
 	return result
 
 
-# 1а: Shocking Grasp aura is 90 px in the data table.
-func test_shocking_grasp_radius_is_90_in_data() -> void:
-	assert_str(Data.spells["shocking_grasp"]["radius_px"]).is_equal("90")
-	assert_float(_caster(["shocking_grasp"]).radius_for("shocking_grasp")).is_equal(90.0)
+# 1а: Shocking Grasp aura radius comes from the data table (T-009: 90 px; T-012: 110 px).
+func test_shocking_grasp_radius_is_110_in_data() -> void:
+	assert_str(Data.spells["shocking_grasp"]["radius_px"]).is_equal("110")
+	assert_float(_caster(["shocking_grasp"]).radius_for("shocking_grasp")).is_equal(110.0)
 
 
 # 1б: the ogre (radius 32) at 95 px is nearer by its edge (63) than a rat (radius 12) at 80 px

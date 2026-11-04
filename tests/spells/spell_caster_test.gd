@@ -95,7 +95,7 @@ func test_fire_bolt_projectile_from_data() -> void:
 	var shots: Array[Projectile] = caster.cast("fire_bolt", _rat(Vector2(100.0, 0.0)))
 	assert_int(shots.size()).is_equal(1)
 	var bolt: Projectile = shots[0]
-	assert_float(bolt.speed).is_equal(600.0)
+	assert_float(bolt.speed).is_equal(750.0)
 	assert_bool(bolt.homing).is_false()
 	assert_bool(bolt.can_crit).is_true()
 	assert_float(bolt.slow_fraction).is_equal(0.0)
@@ -152,7 +152,7 @@ func test_magic_missile_three_darts_all_hit_without_crit() -> void:
 	for dart: Projectile in darts:
 		assert_bool(dart.homing).is_true()
 		assert_bool(dart.can_crit).is_false()
-		assert_float(dart.speed).is_equal(450.0)
+		assert_float(dart.speed).is_equal(550.0)
 		dart.set_physics_process(false)
 	# The rat runs away at its full speed, sideways and back; darts follow it.
 	for i: int in 300:
@@ -216,7 +216,7 @@ func test_each_spell_has_its_own_cooldown() -> void:
 		caster.advance(FRAME)
 	assert_int(casts["fire_bolt"]).is_between(9, 11)  # 1.0 s
 	assert_int(casts["ray_of_frost"]).is_between(6, 8)  # 1.5 s → 7
-	assert_int(casts["magic_missile"]).is_between(3, 5)  # 3.0 s → 4
+	assert_int(casts["magic_missile"]).is_between(5, 6)  # 2.0 s (T-012) → 5
 
 
 func test_manual_spell_cannot_be_learned() -> void:

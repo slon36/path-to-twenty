@@ -35,6 +35,8 @@ signal thunderwave_released(center: Vector2, radius: float, natural_20: bool)
 signal dice_mode_changed(mode: DiceMode)
 ## Fireball exploded at center (the main scene shakes the camera, prototype.md §8).
 signal exploded(center: Vector2, radius: float, natural_20: bool)
+## Misty Step moved the hero (T-012: its sound).
+signal teleported(from: Vector2, to: Vector2)
 
 ## NO_TARGET — Fireball with no enemy in range (T-007): nothing spent.
 enum Result { CAST, INACTIVE, LOCKED, NO_TARGET, NO_SLOT, BUSY }
@@ -474,6 +476,7 @@ func misty_step() -> void:
 	var start: Vector2 = hero.global_position
 	hero.global_position = start + hero.facing_direction() * float(params.get("teleport_px", 0))
 	_ring(start, hero.radius * 1.4, hero.radius * 0.4, trail_color, true, trail_seconds)
+	teleported.emit(start, hero.global_position)
 
 
 func _start_roll(id: String) -> void:
