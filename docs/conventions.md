@@ -145,6 +145,9 @@ docs/                  ← документы дизайна (главная к�
   Пример: `godot --headless --path . --fixed-fps 60 --quit-after 21600 -- --bot --immortal --collect-all --seed=1`.
   Бот печатает и появление элиты (`BOT elite ogre spawned at …`) и её смерть (`… died at … after … s`).
 - Без окна (тесты, бот, дымовой запуск) звук не отправляется в аудиосервер — только учитывается.
+- **Одной командой:** `bash tools/check.sh` (импорт + тесты + дымовой запуск, ~25 с; логи в reports/).
+- **Замеры:** `bash tools/bot_runs.sh МЕТКА МИНУТЫ "ЗЁРНА" [флаги]` → таблица уровней, событий и концовок
+  (tools/bot_summary.py; 7 минут игры ≈ 35 с на зерно). Работает и на Mac: `GODOT=/Applications/Godot.app/Contents/MacOS/Godot bash tools/check.sh`.
 - В облаке Godot ставит скрипт окружения (tools/cloud_setup.sh, кешируется ~7 дней):
   сначала проверить `~/godot/godot --version`, скачивать только если его нет.
 - На Mac `godot` = `/Applications/Godot.app/Contents/MacOS/Godot`.
