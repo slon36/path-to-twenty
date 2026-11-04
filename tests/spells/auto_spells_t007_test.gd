@@ -1,7 +1,7 @@
 extends GdUnitTestSuite
 ## Scorching Ray and Shocking Grasp (T-007): 3 rays at different nearest enemies, Burning on hit,
-## cooldown 4 s (г); Shocking Grasp hits everyone in 90 px (T-009: was 60) and nobody beyond,
-## «radius +20%» gives 108 px, Ruin +2 lightning and the cantrip growth on level 5 (д).
+## cooldown 4 s (г); Shocking Grasp hits everyone in 110 px (T-009: 60 → 90, T-012: → 110) and nobody
+## beyond, «radius +20%» gives 132 px, Ruin +2 lightning and the cantrip growth on level 5 (д).
 
 const ENEMY_SCENE: PackedScene = preload("res://game/enemies/enemy.tscn")
 const FRAME: float = 1.0 / 60.0
@@ -101,15 +101,15 @@ func test_scorching_ray_cooldown_4_s() -> void:
 	assert_int(casts.size()).is_equal(3)
 
 
-# (д) Shocking Grasp hits every enemy whose circle is within 90 px and nobody beyond
-# (T-009 step 1а: 60 → 90 px).
-func test_shocking_grasp_hits_all_in_90_px_only() -> void:
+# (д) Shocking Grasp hits every enemy whose circle is within 110 px and nobody beyond
+# (T-009 step 1а: 60 → 90 px; T-012 step 3: → 110 px).
+func test_shocking_grasp_hits_all_in_110_px_only() -> void:
 	var caster: SpellCaster = _caster(["shocking_grasp"])
-	assert_float(caster.radius_for("shocking_grasp")).is_equal(90.0)
+	assert_float(caster.radius_for("shocking_grasp")).is_equal(110.0)
 	var near: Array[Enemy] = [
-		_rat(Vector2(30.0, 0.0)), _rat(Vector2(0.0, -80.0)), _rat(Vector2(-90.0 - 12.0 + 1.0, 0.0)),
+		_rat(Vector2(30.0, 0.0)), _rat(Vector2(0.0, -100.0)), _rat(Vector2(-110.0 - 12.0 + 1.0, 0.0)),
 	]
-	var far: Enemy = _rat(Vector2(0.0, 90.0 + 12.0 + 2.0))
+	var far: Enemy = _rat(Vector2(0.0, 110.0 + 12.0 + 2.0))
 	var hits: Array[Dictionary] = caster.pulse("shocking_grasp")
 	var hit_enemies: Array = hits.map(func(h: Dictionary) -> Enemy: return h["enemy"])
 	assert_array(hit_enemies).contains_exactly_in_any_order(near)
@@ -120,19 +120,20 @@ func test_shocking_grasp_hits_all_in_90_px_only() -> void:
 		assert_int(hit["amount"]).is_between(1, 16)  # 1d8, crit 2d8
 
 
-# (д) «Radius +20%» makes it 108 px: the enemy at 115 px is now reached.
-func test_shocking_grasp_radius_upgrade_108_px() -> void:
+# (д) «Radius +20%» makes it 132 px: the enemy at 135 px is now reached.
+func test_shocking_grasp_radius_upgrade_132_px() -> void:
 	var caster: SpellCaster = _caster(["shocking_grasp"])
-	var rat: Enemy = _rat(Vector2(115.0, 0.0))  # reach 90 + 12 = 102 < 115
+	var rat: Enemy = _rat(Vector2(135.0, 0.0))  # reach 110 + 12 = 122 < 135
 	assert_array(caster.pulse("shocking_grasp")).is_empty()
 	assert_bool(caster.upgrade("shocking_grasp", SpellCaster.UPGRADE_RADIUS)).is_true()
-	assert_float(caster.radius_for("shocking_grasp")).is_equal_approx(108.0, 0.0001)
-	assert_int(caster.pulse("shocking_grasp").size()).is_equal(1)  # reach 108 + 12 = 120
+	assert_float(caster.radius_for("shocking_grasp")).is_equal_approx(132.0, 0.0001)
+	assert_int(caster.pulse("shocking_grasp").size()).is_equal(1)  # reach 132 + 12 = 144
 	assert_float(rat.health).is_less(1000.0)
 
 
-# (д) Every 2 s while enemies are near; with nobody near it waits ready and strikes at once.
-func test_shocking_grasp_every_2_s_and_waits_ready() -> void:
+# (д) Every 1.2 s (T-012: was 2 s) while enemies are near; with nobody near it waits ready and
+# strikes at once.
+func test_shocking_grasp_every_1_2_s_and_waits_ready() -> void:
 	var caster: SpellCaster = _caster(["shocking_grasp"])
 	var casts: Array[String] = []
 	caster.spell_cast.connect(func(id: String) -> void: casts.append(id))
@@ -143,9 +144,9 @@ func test_shocking_grasp_every_2_s_and_waits_ready() -> void:
 	rat.global_position = Vector2(40.0, 0.0)
 	caster.advance(FRAME)
 	assert_int(casts.size()).is_equal(1)
-	for i: int in 6 * 60:  # 6 s more: at 2, 4, 6
+	for i: int in 354:  # 5.9 s more: at 1.2, 2.4, 3.6, 4.8
 		caster.advance(FRAME)
-	assert_int(casts.size()).is_equal(4)
+	assert_int(casts.size()).is_equal(5)
 
 
 # (д) Ruin adds +2 lightning damage, and the cantrip rolls 2d8 from hero level 5.
@@ -161,9 +162,14 @@ func test_shocking_grasp_ruin_and_cantrip_growth() -> void:
 			assert_int(hit["amount"]).is_greater_equal(4)  # 2d8+2: at least 4
 
 
-func test_shocking_grasp_shows_flash() -> void:
+# T-012: lightning arcs, one per enemy hit, instead of the flash circle.
+func test_shocking_grasp_shows_lightning_arcs() -> void:
 	var caster: SpellCaster = _caster(["shocking_grasp"])
 	_rat(Vector2(30.0, 0.0))
+	_rat(Vector2(-40.0, 20.0))
 	caster.pulse("shocking_grasp")
-	var flashes: int = caster.get_children().filter(func(n: Node) -> bool: return n is FadeRing).size()
-	assert_int(flashes).is_equal(1)
+	var arcs: Array[Node] = caster.get_children().filter(func(n: Node) -> bool: return n is LightningArc)
+	assert_int(arcs.size()).is_equal(1)
+	assert_int((arcs[0] as LightningArc).arc_count()).is_equal(2)
+	var rings: int = caster.get_children().filter(func(n: Node) -> bool: return n is FadeRing).size()
+	assert_int(rings).is_equal(0)

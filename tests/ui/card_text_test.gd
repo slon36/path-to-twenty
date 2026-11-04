@@ -42,7 +42,7 @@ func test_magic_missile_card_en() -> void:
 	TranslationServer.set_locale("en")
 	var caster: SpellCaster = _caster()
 	var texts: Dictionary = CardText.describe({"type": LevelUpChoices.TYPE_SPELL, "spell_id": "magic_missile"}, caster)
-	assert_array(Array(texts["lines"])).contains(["Damage 3 × 2–5 (avg 10.5)", "Cooldown 3.0 s"])
+	assert_array(Array(texts["lines"])).contains(["Damage 3 × 2–5 (avg 10.5)", "Cooldown 2.0 s"])
 
 
 func test_upgrade_cards_show_before_and_after() -> void:
@@ -55,7 +55,7 @@ func test_upgrade_cards_show_before_and_after() -> void:
 	assert_array(Array(cooldown["lines"])).is_equal(["Перезарядка −15%", "Перезарядка 1,0 с → 0,85 с"])
 	TranslationServer.set_locale("en")
 	var radius: Dictionary = CardText.describe({"type": LevelUpChoices.TYPE_UPGRADE, "spell_id": "shocking_grasp", "upgrade": SpellCaster.UPGRADE_RADIUS}, caster)
-	assert_array(Array(radius["lines"])).is_equal(["Radius +20%", "Radius 90 px → 108 px"])
+	assert_array(Array(radius["lines"])).is_equal(["Radius +20%", "Radius 110 px → 132 px"])
 
 
 func test_card_numbers_include_ruin_bonus() -> void:

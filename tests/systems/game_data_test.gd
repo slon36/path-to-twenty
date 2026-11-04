@@ -133,13 +133,13 @@ func test_hp_base_column_is_used() -> void:
 # (б) params from templates.md, as given in T-004.
 func test_spell_params_are_parsed() -> void:
 	var fire_bolt: Dictionary = Data.spells["fire_bolt"]["params"]
-	assert_dict(fire_bolt).is_equal({"projectile_speed": 600, "cantrip_scale_lvl": 5})
+	assert_dict(fire_bolt).is_equal({"projectile_speed": 750, "cantrip_scale_lvl": 5})
 	var frost: Dictionary = Data.spells["ray_of_frost"]["params"]
 	assert_dict(frost).is_equal({"projectile_speed": 900, "slow": 0.3, "slow_s": 2, "cantrip_scale_lvl": 5})
 	assert_float(frost["slow"]).is_equal_approx(0.3, 0.0001)
-	assert_dict(Data.spells["shocking_grasp"]["params"]).is_equal({"cantrip_scale_lvl": 5})
+	assert_dict(Data.spells["shocking_grasp"]["params"]).is_equal({"cantrip_scale_lvl": 5, "shocked_s": 0.6})
 	var missile: Dictionary = Data.spells["magic_missile"]["params"]
-	assert_dict(missile).is_equal({"homing": true, "projectile_speed": 450})
+	assert_dict(missile).is_equal({"homing": true, "projectile_speed": 550})
 	assert_bool(missile["homing"] is bool).is_true()
 	assert_dict(Data.spells["thunderwave"]["params"]).is_equal({"knockback_px": 150, "synergy_burning_dice": "2d6"})
 	assert_dict(Data.spells["misty_step"]["params"]).is_equal({"teleport_px": 200})
