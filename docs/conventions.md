@@ -27,8 +27,8 @@ data/                  ← таблицы контента и перевод
   translations.csv
   spells.csv, enemies.csv  (этап 2–4, формат — docs/templates.md)
 assets/
-  art/  audio/  fonts/   audio/ — исходники звуков <id>.sfxr (gdfxr импортирует их как AudioStreamWAV)
-addons/                ← сторонние дополнения (gdUnit4, gdfxr), версия зафиксирована
+  art/  audio/  fonts/   audio/ — звуки Kenney CC0 (.ogg/.wav), источник в credits.md
+addons/                ← сторонние дополнения (gdUnit4), версия зафиксирована
 tests/                 ← тесты, повторяют структуру game/
 tools/                 ← вспомогательные скрипты (импорт SRD, бот баланса, make_sounds.gd — звуки)
 default_bus_layout.tres  ← шины звука: Master и Sound (громкость — настройка
@@ -144,8 +144,8 @@ docs/                  ← документы дизайна (главная к�
   Пример: `godot --headless --path . --fixed-fps 60 --quit-after 21600 -- --bot --immortal --collect-all --seed=1`.
   Бот печатает и появление элиты (`BOT elite ogre spawned at …`) и её смерть (`… died at … after … s`).
 - Без окна (тесты, бот, дымовой запуск) звук не отправляется в аудиосервер — только учитывается.
-- Звуки собираются из .sfxr (gdfxr); tools/make_sounds.gd пересоздаёт их — запускать перед импортом,
-  если звуки менялись.
+- В облаке Godot ставит скрипт окружения (tools/cloud_setup.sh, кешируется ~7 дней):
+  сначала проверить `~/godot/godot --version`, скачивать только если его нет.
 - На Mac `godot` = `/Applications/Godot.app/Contents/MacOS/Godot`.
   В редакторе тесты запускаются из панели GdUnit (плагин включён в project.godot).
 
