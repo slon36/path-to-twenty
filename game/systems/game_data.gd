@@ -3,6 +3,7 @@ extends Node
 ## T-009: and data/dm_rolls.csv (DM Roll events; its effect column is parsed like params).
 ## T-013: and data/subclasses.csv (subclasses of level 3, D-034; effect_params parsed like params).
 ## T-016: and data/items.csv (magic items of the ogre chest, D-039; params parsed like spells).
+## T-020: and data/tempo.csv (tempo modes of F7, D-041, prototype.md §4c; see Tempo).
 ## Registered as autoload "Data" (T-004; no class_name, conventions.md §4), loaded once at start.
 ## Columns — docs/templates.md («Заклинание», «Враг»). Values are kept as strings;
 ## the systems that use them convert numbers themselves. Exception: the spell column params
@@ -14,6 +15,7 @@ const ENEMIES_PATH: String = "res://data/enemies.csv"
 const DM_ROLLS_PATH: String = "res://data/dm_rolls.csv"
 const SUBCLASSES_PATH: String = "res://data/subclasses.csv"
 const ITEMS_PATH: String = "res://data/items.csv"
+const TEMPO_PATH: String = "res://data/tempo.csv"
 
 const SPELL_COLUMNS: PackedStringArray = [
 	"id", "name_en", "name_ru", "class", "circle", "school", "trigger", "slot_cost",
@@ -35,6 +37,9 @@ const ITEM_COLUMNS: PackedStringArray = [
 	"dc", "area_px", "source", "numbers_from", "status", "params",
 ]
 
+## Tempo modes (T-020, prototype.md §4c): numbers of each lever, see Tempo.
+const TEMPO_COLUMNS: PackedStringArray = ["id", "swarm_interval_s", "slot1_recharge_s", "magnet_px", "xp_level2"]
+
 ## spell id → {column: value}
 var spells: Dictionary[String, Dictionary] = {}
 ## enemy id → {column: value}
@@ -45,6 +50,8 @@ var dm_rolls: Dictionary[String, Dictionary] = {}
 var subclasses: Dictionary[String, Dictionary] = {}
 ## item id → {column: value}; params is parsed into a Dictionary, in file order (T-016).
 var items: Dictionary[String, Dictionary] = {}
+## tempo mode id → {column: value} (T-020).
+var tempo: Dictionary[String, Dictionary] = {}
 
 
 func _init() -> void:
@@ -66,8 +73,9 @@ func load_all() -> bool:
 	items = load_table(ITEMS_PATH, ITEM_COLUMNS)
 	for id: String in items:
 		items[id]["params"] = parse_params(items[id]["params"])
+	tempo = load_table(TEMPO_PATH, TEMPO_COLUMNS)
 	return not spells.is_empty() and not enemies.is_empty() and not dm_rolls.is_empty() \
-		and not subclasses.is_empty() and not items.is_empty()
+		and not subclasses.is_empty() and not items.is_empty() and not tempo.is_empty()
 
 
 ## Parses the params column (templates.md): "projectile_speed=600;homing=true;slow=0.3" →

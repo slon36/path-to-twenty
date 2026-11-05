@@ -65,11 +65,20 @@ extends Node2D
 ## bot_zone_min_hits (5) in their zone, the others whenever they have a target. Log: «BOT orb leap …»
 ## on every leap, «BOT hp lost total X» before «BOT end» (with --immortal — what the hero would lose).
 ## Ice Storm and Vitriolic Sphere shake like Fireball (level 3), each with its own sound.
+## T-020 (D-041, prototype.md §4c): F7 switches the tempo (Tempo: now → fast → very_fast) at once — enemy
+## stream ×k, circle 1 slot recharge, crystal magnet, experience thresholds; the plaque «Tempo: …» for
+## 1.5 s; the mode stays until the game quits («play again» keeps it); the result panels show it.
+## Bot: `--tempo=now|fast|very_fast`; log: tempo in «BOT start», «BOT cap hit at T s» (at most once in
+## 10 s) when the 150 cap refuses a stream enemy, «BOT tempo kills per min X casts per min Y longest
+## quiet Z s» before «BOT end» (quiet — run time without a kill, a manual cast, a level or a DM Roll).
+## Step 0: Grease — the bot casts it with bot_grease_min_near (3) enemies within bot_grease_near_px (150).
 
 const LOCALES: PackedStringArray = ["en", "ru"]
 const DAMAGE_NUMBER_SCRIPT: GDScript = preload("res://game/spells/damage_number.gd")
 ## Damage number appears this high above the enemy centre, px.
 const DAMAGE_NUMBER_OFFSET: float = 20.0
+## Bot «BOT cap hit» lines at most this often, s (T-020).
+const CAP_LOG_SECONDS: float = 10.0
 const XP_GEM_SCENE: PackedScene = preload("res://game/enemies/xp_gem.tscn")
 const DEATH_BURST_SCRIPT: GDScript = preload("res://game/enemies/death_burst.gd")
 const ENEMY_SINK_SCRIPT: GDScript = preload("res://game/enemies/enemy_sink.gd")
@@ -105,8 +114,12 @@ const LEVEL_TARGET_SECONDS: Dictionary[int, float] = {
 @export var bot_bolt_min_hits: int = 3
 ## Bot --auto-cast (T-019, task T-019 step 5): Lightning Bolt with this many enemies on its line …
 @export var bot_line_min_hits: int = 3
-## … Grease and Ice Storm with this many in their zone.
+## … Ice Storm with this many in its zone (T-020: no longer Grease).
 @export var bot_zone_min_hits: int = 5
+## Bot --auto-cast (T-020, task T-020 step 0): Grease with bot_grease_min_near enemies within
+## bot_grease_near_px of the hero (by edge).
+@export var bot_grease_min_near: int = 3
+@export var bot_grease_near_px: float = 150.0
 ## Sparkle of a picked crystal (T-015 step 1д), looks.
 @export var gem_sparkle_color: Color = Color(0.7, 1.0, 1.0, 0.7)
 @export var gem_sparkle_radius: float = 16.0
@@ -154,6 +167,14 @@ var _pending_levels: Array[Dictionary] = []
 var _cards: Array[Dictionary] = []
 ## Experience dropped by dead enemies this run (bot log: dropped vs collected).
 var _xp_dropped: int = 0
+## Tempo stats of the run (T-020, bot log): kills (not totems), manual casts, the run time of the
+## last event (kill, cast, level, DM Roll) and the longest quiet between events, s.
+var tempo_kills: int = 0
+var tempo_casts: int = 0
+var _last_event_at: float = 0.0
+var _longest_quiet: float = 0.0
+## Run time of the last «BOT cap hit» line, s (at most one in cap_log_seconds); −INF — none yet.
+var _cap_logged_at: float = -INF
 ## Damage of this run by source (T-014): bot mode only, printed at the end («BOT damage …»).
 var damage_stats: DamageStats = DamageStats.new()
 ## Run time when this run started (after --start-at), s: the dps of damage_stats counts from here.
@@ -196,6 +217,8 @@ func _ready() -> void:
 	for button: int in bot_spells:
 		bot_spells[button] = spell_from_args(args, button)
 	bot_orb_element = orb_element_from_args(args)
+	if bot_mode and not Tempo.from_args(args).is_empty():
+		Tempo.current = Tempo.from_args(args)
 	_player.immortal = immortal
 	run_seed = seed_from_args(args, new_run_seed())
 	Dice.set_seed(run_seed)
@@ -253,10 +276,14 @@ func _ready() -> void:
 	if start_at > 0.0:
 		_spawner.skip_to(start_at)
 	_started_at = _spawner.run_time
+	_last_event_at = _spawner.run_time
+	_spawner.cap_hit.connect(_on_cap_hit)
+	_player.manual_caster.spell_cast.connect(_on_manual_spell_cast)
+	apply_tempo()
 	if bot_mode:
-		print("BOT start seed=%d immortal=%s collect_all=%s subclass=%s auto_cast=%s key1=%s orb_element=%s key3=%s" % [
+		print("BOT start seed=%d immortal=%s collect_all=%s subclass=%s auto_cast=%s key1=%s orb_element=%s key3=%s tempo=%s" % [
 			run_seed, str(immortal), str(collect_all), bot_subclass, str(auto_cast), bot_spells[0], bot_orb_element,
-			bot_spells[2],
+			bot_spells[2], Tempo.current,
 		])
 	open_start_choice()
 
@@ -282,6 +309,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"toggle_shake"):
 		toggle_shake()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(&"toggle_tempo"):
+		toggle_tempo()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"debug_learn_spell") and not get_tree().paused:
 		_player.spell_caster.learn_next_debug()
@@ -343,7 +373,7 @@ func bot_has_target(id: String) -> bool:
 			return target != null and caster.enemies_in_radius(target.global_position,
 				_player.spell_caster.radius_for(id)).size() >= bot_zone_min_hits
 		"grease":
-			return caster.grease_targets(at).size() >= bot_zone_min_hits
+			return caster.enemies_in_radius(at, bot_grease_near_px).size() >= bot_grease_min_near
 		"chromatic_orb", "ice_knife":
 			return caster.has_target(id, at)
 	return false
@@ -437,6 +467,54 @@ func toggle_shake() -> bool:
 	var enabled: bool = feel.toggle_shake()
 	_hud.show_shake_setting(enabled)
 	return enabled
+
+
+## F7: the next tempo mode at once, the plaque «Tempo: …» for 1.5 s (T-020). Returns the new mode.
+func toggle_tempo() -> String:
+	Tempo.current = Tempo.next(Tempo.current)
+	apply_tempo()
+	_hud.show_tempo(Tempo.current)
+	if bot_mode:
+		print("BOT tempo set %s at %.1f s" % [Tempo.current, _spawner.run_time])
+	return Tempo.current
+
+
+## Applies Tempo.current to the spawner (stream ×k) and the hero (slot 1, magnet, thresholds) (T-020).
+func apply_tempo() -> void:
+	_spawner.set_tempo_multiplier(Tempo.spawn_multiplier(Tempo.current))
+	_player.apply_tempo(Tempo.current)
+	_hud.set_tempo(Tempo.current)
+
+
+## A kill, a manual cast, a level or a DM Roll (T-020): the quiet since the last one ends.
+func mark_tempo_event() -> void:
+	_longest_quiet = maxf(_longest_quiet, _spawner.run_time - _last_event_at)
+	_last_event_at = _spawner.run_time
+
+
+## Longest run time without a tempo event so far, s (the quiet going on now counts too).
+func longest_quiet() -> float:
+	return maxf(_longest_quiet, _spawner.run_time - _last_event_at)
+
+
+## The tempo line of the bot log (T-020): kills and manual casts per minute of run, the longest quiet.
+func tempo_log_line() -> String:
+	var minutes: float = maxf((_spawner.run_time - _started_at) / 60.0, 1.0 / 60.0)
+	return "BOT tempo kills per min %.1f casts per min %.1f longest quiet %.1f s" % [
+		tempo_kills / minutes, tempo_casts / minutes, longest_quiet(),
+	]
+
+
+func _on_manual_spell_cast(_id: String) -> void:
+	tempo_casts += 1
+	mark_tempo_event()
+
+
+## The 150 cap refused a stream enemy (T-020): «BOT cap hit at T s», at most once in CAP_LOG_SECONDS.
+func _on_cap_hit() -> void:
+	if bot_mode and _spawner.run_time - _cap_logged_at >= CAP_LOG_SECONDS:
+		_cap_logged_at = _spawner.run_time
+		print("BOT cap hit at %.1f s" % _spawner.run_time)
 
 
 ## Plays a sound of the autoload Sound (T-011). Returns true when a voice started.
@@ -825,6 +903,7 @@ func _on_player_leveled_up(level: int, rewards: Array[Dictionary]) -> void:
 	play_sound(&"level_up")
 	spawn_ring(_player.global_position, _player.radius, level_ring_radius, level_ring_color, level_ring_seconds, true)
 	_pending_levels.append({"level": level, "rewards": rewards})
+	mark_tempo_event()
 	if not is_choosing_level():
 		_show_next_level()
 
@@ -839,6 +918,7 @@ func _on_card_chosen(index: int) -> void:
 
 func _on_dm_rolled(face: int, event_id: String) -> void:
 	play_sound(&"dm_roll")
+	mark_tempo_event()
 	if bot_mode:
 		print("BOT dm roll %d %s at %.1f s" % [face, event_id, _spawner.run_time])
 	_player.items.regain_on_dm_roll()
@@ -959,6 +1039,9 @@ func _on_enemy_spawned(enemy: Enemy) -> void:
 
 func _on_enemy_died(enemy: Enemy) -> void:
 	drop_xp_gem(enemy.global_position, enemy.xp)
+	if not enemy is BoneTotem:
+		tempo_kills += 1
+		mark_tempo_event()
 	if enemy is Ogre:
 		drop_chest(enemy.global_position)
 	spawn_death_burst(enemy.global_position, enemy.burst_color(), enemy.radius)
@@ -1038,6 +1121,7 @@ func _exit_tree() -> void:
 		for line: String in damage_stats.log_lines(_spawner.run_time - _started_at):
 			print(line)
 		print("BOT hp lost total %d" % _player.hp_lost_total)
+		print(tempo_log_line())
 		print("BOT end at %.1f s level %d xp collected %d dropped %d alive %s" % [
 			_spawner.run_time, _player.level, _player.experience.total, _xp_dropped,
 			str(not _player.is_dead()),

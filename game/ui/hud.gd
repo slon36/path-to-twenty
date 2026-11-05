@@ -19,11 +19,15 @@ extends CanvasLayer
 ## above the subclass screen; the item column of the CastBar (ItemBar).
 ## T-018: the spell choice when a button opens (SpellChoicePanel, D-040), made in code above the
 ## subclass screen; the hint «4 — use item» is hidden while the items are off.
+## T-020: F7 «Tempo: …» on the same notice label for tempo_notice_seconds (1.5 s); the hints list F7;
+## the game over and victory panels show the tempo of the run (a line under the time).
 
 signal play_again_pressed
 
 ## Seconds the dice mode notice stays (T-006: 2 s).
 @export var dice_mode_seconds: float = 2.0
+## Seconds the tempo notice stays (T-020: 1.5 s).
+@export var tempo_notice_seconds: float = 1.5
 ## Seconds the elite plaque stays (T-008: 2 s).
 @export var elite_seconds: float = 2.0
 ## Seconds the boss plaque stays (T-010: 2 s).
@@ -41,8 +45,13 @@ var _survived_seconds: float = 0.0
 var _level: int = 1
 var _dice_mode: ManualCaster.DiceMode = ManualCaster.DiceMode.UP_ONLY
 var _dice_mode_left: float = 0.0
-## Setting the notice label shows now: "dice" (F2) or "shake" (F6).
+## Setting the notice label shows now: "dice" (F2), "shake" (F6) or "tempo" (F7, T-020).
 var _notice: String = "dice"
+## Tempo mode of the run (T-020): the notice and the result panels.
+var _tempo: String = Tempo.DEFAULT
+## Tempo lines of the game over and victory panels (T-020, made in code under the time).
+var _game_over_tempo_label: Label = null
+var _victory_tempo_label: Label = null
 var _shake_enabled: bool = true
 var _flash_left: float = 0.0
 var _hurt_edges_left: float = 0.0
@@ -94,6 +103,8 @@ func _ready() -> void:
 	spell_choice_panel.name = "SpellChoicePanel"
 	add_child(spell_choice_panel)
 	move_child(spell_choice_panel, subclass_panel.get_index() + 1)
+	_game_over_tempo_label = _result_line(_survived_label, "GameOverTempoLabel")
+	_victory_tempo_label = _result_line(_hero_level_label, "VictoryTempoLabel")
 	_game_over.visible = false
 	_victory.visible = false
 	_play_again_button.pressed.connect(play_again_pressed.emit)
@@ -181,13 +192,52 @@ func show_shake_setting(enabled: bool) -> void:
 	_dice_mode_label.visible = true
 
 
+## Shows «Tempo: faster» for tempo_notice_seconds (F7, T-020) and keeps the mode for the panels.
+func show_tempo(id: String) -> void:
+	set_tempo(id)
+	_notice = "tempo"
+	_dice_mode_left = tempo_notice_seconds
+	_dice_mode_label.text = notice_text()
+	_dice_mode_label.visible = true
+
+
+## Tempo of the run for the result panels, without the notice (T-020).
+func set_tempo(id: String) -> void:
+	_tempo = id
+	if is_node_ready():
+		_update_texts()
+
+
+func tempo_text() -> String:
+	return tr("UI_TEMPO_CHANGED") % tr(Tempo.name_key(_tempo))
+
+
+## Tempo lines of the game over and victory panels (tests).
+func result_tempo_texts() -> PackedStringArray:
+	return [_game_over_tempo_label.text, _victory_tempo_label.text]
+
+
+## A label like `like` right under it (same look), for a line made in code.
+func _result_line(like: Label, node_name: String) -> Label:
+	var label: Label = like.duplicate() as Label
+	label.unique_name_in_owner = false
+	label.name = node_name
+	like.add_sibling(label)
+	return label
+
+
 func shake_setting_text() -> String:
 	return tr("UI_SHAKE_CHANGED") % tr("UI_SHAKE_ON" if _shake_enabled else "UI_SHAKE_OFF")
 
 
-## Text of the settings notice now (dice mode or shake).
+## Text of the settings notice now (dice mode, shake or tempo).
 func notice_text() -> String:
-	return shake_setting_text() if _notice == "shake" else dice_mode_text()
+	match _notice:
+		"shake":
+			return shake_setting_text()
+		"tempo":
+			return tempo_text()
+	return dice_mode_text()
 
 
 func dice_mode_text() -> String:
@@ -306,7 +356,8 @@ func hp_text() -> String:
 
 func _update_texts() -> void:
 	_title_label.text = tr("GAME_TITLE")
-	var hints: PackedStringArray = [tr("UI_HINT_MOVE"), tr("UI_HINT_LANGUAGE"), tr("UI_HINT_DICE_MODE"), tr("UI_HINT_SHAKE")]
+	var hints: PackedStringArray = [tr("UI_HINT_MOVE"), tr("UI_HINT_LANGUAGE"), tr("UI_HINT_DICE_MODE"), tr("UI_HINT_SHAKE"),
+		tr("UI_HINT_TEMPO")]
 	if HeroItems.enabled():
 		hints.append(tr("UI_HINT_ITEM"))  # T-018: no «4 — use item» while items are off (D-040)
 	_hint_label.text = "\n".join(hints)
@@ -323,3 +374,6 @@ func _update_texts() -> void:
 	_hero_level_label.text = tr("UI_HERO_LEVEL") % _victory_level
 	_victory_button.text = tr("UI_PLAY_AGAIN")
 	_victory_hint.text = tr("UI_HINT_PLAY_AGAIN")
+	if _game_over_tempo_label != null:
+		_game_over_tempo_label.text = tempo_text()
+		_victory_tempo_label.text = tempo_text()

@@ -12,6 +12,9 @@ extends CharacterBody2D
 ## choose_subclass from data/subclasses.csv: Ruin — +2 fire and lightning (direct hits); Fate —
 ## manual casts crit on 16–20, a crit gives the slot back, circle 1 slots recharge in 12 s.
 ## T-016: magic items of the ogre chest and button 4 — child HeroItems (D-039).
+## T-020 (D-041, prototype.md §4c): apply_tempo sets the crystal magnet radius, the experience
+## thresholds and the circle 1 slot recharge of a tempo mode; Fate keeps its share of the recharge
+## (12 of 15 s → ×0.8 of the mode's recharge).
 
 signal health_changed(current: int, maximum: int)
 signal died
@@ -52,6 +55,11 @@ const RUIN_DAMAGE_TYPES: PackedStringArray = ["fire", "lightning"]
 @export var hurt_flash_seconds: float = 0.1
 @export var hurt_color: Color = Color(1.0, 0.2, 0.2)
 
+## Tempo mode applied to the hero (T-020).
+var tempo: String = Tempo.DEFAULT
+## Share of the tempo circle 1 recharge the hero gets (T-020: 1; Fate 12 / 15 = 0.8).
+var slot1_recharge_factor: float = 1.0
+
 var health: int = 0
 ## Bot flag --immortal (T-008): take_damage changes nothing. False in a normal game.
 var immortal: bool = false
@@ -80,6 +88,7 @@ func _ready() -> void:
 	experience.level_reached.connect(apply_level)
 	manual_caster.setup(self, spell_caster, spell_slots)
 	items.setup(self)
+	apply_tempo(Tempo.current)
 	reset_health()
 
 
@@ -214,11 +223,26 @@ func choose_subclass(id: String) -> Dictionary:
 	if params.has("crit_refunds_slot"):
 		manual_caster.crit_refunds_slot = bool(params["crit_refunds_slot"])
 	if params.has("slot1_recharge_s"):
-		var recharge: PackedFloat32Array = spell_slots.recharge_seconds
-		recharge[0] = float(params["slot1_recharge_s"])
-		spell_slots.recharge_seconds = recharge
+		# 12 s of the «now» 15 s; T-020: the same share of every tempo (fast 8 s, very fast 5.6 s).
+		slot1_recharge_factor = float(params["slot1_recharge_s"]) / Tempo.slot1_recharge(Tempo.DEFAULT)
+		_apply_slot1_recharge()
 	subclass_chosen.emit(id)
 	return reward
+
+
+## Applies a tempo mode (T-020, prototype.md §4c): magnet radius, experience thresholds (levels the
+## lower thresholds give come at once) and the circle 1 slot recharge.
+func apply_tempo(id: String) -> void:
+	tempo = id
+	pickup_radius = Tempo.magnet_px(id)
+	experience.set_thresholds(Tempo.xp_thresholds(id, Experience.BASE_THRESHOLDS))
+	_apply_slot1_recharge()
+
+
+func _apply_slot1_recharge() -> void:
+	var recharge: PackedFloat32Array = spell_slots.recharge_seconds
+	recharge[0] = Tempo.slot1_recharge(tempo) * slot1_recharge_factor
+	spell_slots.recharge_seconds = recharge
 
 
 ## Proficiency bonus by level (D&D: +2 on 1–4, +3 on 5–8, +4 on 9–12; prototype.md §3).

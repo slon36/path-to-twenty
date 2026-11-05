@@ -128,3 +128,8 @@ ELEMENT_LIGHTNING_NAME,Lightning,Молния
 ELEMENT_ACID_NAME,Acid,Кислота
 UI_CAST_UNKNOWN,?,?
 UI_SPELL_CHOICE_ELEMENT_HINT,orb element: click an icon or ← / →,стихия шара: нажмите на значок или ← / →
+UI_HINT_TEMPO,F7 — game tempo,F7 — темп игры
+UI_TEMPO_CHANGED,Tempo: %s,Темп: %s
+UI_TEMPO_NOW,current,сейчас
+UI_TEMPO_FAST,faster,быстрее
+UI_TEMPO_VERY_FAST,very fast,очень быстро

@@ -13,8 +13,13 @@ extends Node2D
 ## streams stop (alive enemies stay), the run clock goes on (DM Roll keeps rolling). The boss's
 ## totems and summoned rats come through its minion_summoned and are adopted here (alive list,
 ## stop, enemy_spawned). skip_to — debug start later in the run (main: --start-at=SECONDS).
+## T-020 (D-041, prototype.md §4c): tempo_multiplier k of the F7 tempo — every stream interval is
+## divided by it (rats 1.5 → 0.5 s by 6:00 become 1.5/k → 0.5/k, other roles 4/k); it multiplies with
+## the DM Roll spawn_rate_multiplier. The cap stays; a stream enemy refused at the cap emits cap_hit.
 
 signal enemy_spawned(enemy: Enemy)
+## A stream enemy did not come: max_alive enemies are alive (T-020, bot «BOT cap hit»).
+signal cap_hit
 
 const ENEMY_SCENE: PackedScene = preload("res://game/enemies/enemy.tscn")
 ## Enemies with their own behaviour script; the rest use ENEMY_SCENE.
@@ -51,6 +56,8 @@ var running: bool = true
 var spawn_rate_multiplier: float = 1.0
 ## Speed multiplier of a DM Roll event for alive and new enemies (T-009); 1 — none.
 var enemy_speed_multiplier: float = 1.0
+## Tempo multiplier of the stream (T-020): every interval is divided by it; 1 — tempo «now».
+var tempo_multiplier: float = 1.0
 ## True from the moment the boss came: stream enemies stop coming (T-010).
 var streams_stopped: bool = false
 
@@ -131,7 +138,18 @@ func available_ids(run_minutes: float) -> PackedStringArray:
 func interval_for(id: String, seconds: float) -> float:
 	var row: Dictionary = Data.enemies.get(id, {})
 	var interval: float = swarm_interval(seconds) if row.get("role", "") == "swarm" else other_interval
-	return interval / maxf(spawn_rate_multiplier, 0.01)
+	return interval / maxf(spawn_rate_multiplier * tempo_multiplier, 0.01)
+
+
+## Sets the tempo multiplier at once (T-020, F7): the waits already counted for other roles shrink or
+## grow by the same ratio, so the new stream starts now, not after the old interval.
+func set_tempo_multiplier(value: float) -> void:
+	var ratio: float = tempo_multiplier / maxf(value, 0.01)
+	tempo_multiplier = value
+	for id: String in _next_at:
+		var wait: float = _next_at[id] - run_time
+		if wait > 0.0 and start_seconds(id) <= run_time:  # a role that has not come yet keeps its minute
+			_next_at[id] = run_time + wait * ratio
 
 
 ## Sets the speed multiplier of every alive enemy and of the next ones (T-009, DM Roll).
@@ -152,6 +170,7 @@ func swarm_interval(seconds: float) -> float:
 ## or for a bad id.
 func spawn(id: String, ignore_cap: bool = false) -> Enemy:
 	if _alive.size() >= max_alive and not ignore_cap:
+		cap_hit.emit()
 		return null
 	var enemy: Enemy = (SCENES.get(id, ENEMY_SCENE) as PackedScene).instantiate() as Enemy
 	if not enemy.setup(id, run_time / 60.0):
