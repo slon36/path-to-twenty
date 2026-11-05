@@ -369,8 +369,10 @@ func has_target(id: String, from: Vector2) -> bool:
 	if AREA_SPELLS.has(id):
 		return area_target(id, from) != null
 	if id == "lightning_bolt":
-		return bolt_target(from) != null
-	if SHOT_SPELLS.has(id) or id == "grease":
+		return bolt_direction(from) != Vector2.ZERO
+	if SHOT_SPELLS.has(id):
+		return shot_target(id, from) != null
+	if id == "grease":
 		return SpellCaster.nearest_enemy(get_tree(), from) != null
 	return true
 
@@ -418,14 +420,15 @@ func finish_roll() -> void:
 			var point: Vector2 = target.global_position if target != null else pending["point"]
 			launch_area(id, face, mode, hero.global_position, point)
 		"chromatic_orb", "ice_knife":
-			var target: Enemy = SpellCaster.nearest_enemy(get_tree(), hero.global_position)
+			var target: Enemy = shot_target(pending["spell_id"], hero.global_position)
 			if target != null:
 				launch_mote(pending["spell_id"], face, mode, hero.global_position, target)
 		"burning_hands":
 			burning_hands(face, mode, hero.global_position, cone_direction())
 		"lightning_bolt":
-			var target: Enemy = bolt_target(hero.global_position)
-			var point: Vector2 = target.global_position if target != null else pending["point"]
+			# The crowd moved while the die rolled: the densest direction again; none — the old one.
+			var direction: Vector2 = bolt_direction(hero.global_position)
+			var point: Vector2 = hero.global_position + direction if direction != Vector2.ZERO else pending["point"]
 			lightning_bolt(face, mode, hero.global_position, point)
 
 
@@ -788,21 +791,35 @@ static func bolt_size() -> Vector2:
 	return Vector2(float(params.get("line_length_px", 0)), float(params.get("line_width_px", 0)))
 
 
-## Lightning Bolt target: the nearest living enemy by edge whose edge is within the line length.
-func bolt_target(from: Vector2) -> Enemy:
-	var target: Enemy = SpellCaster.nearest_enemy(get_tree(), from)
-	if target == null or SpellCaster.edge_distance(from, target) > bolt_size().x:
-		return null
-	return target
+## Number of directions Lightning Bolt chooses from (T-020, prototype.md §4b: 16).
+static func bolt_directions() -> int:
+	return maxi(int(Data.spells["lightning_bolt"]["params"].get("directions", 16)), 1)
 
 
-## Enemies Lightning Bolt would hit now (bot); empty without a target.
+## Lightning Bolt direction (T-020, prototype.md §4b): of bolt_directions() even directions around the
+## hero (the first — right), the one whose line hits the most enemies; a tie — the first of them.
+## Vector2.ZERO when no line hits an enemy (no cast, the slot stays).
+func bolt_direction(from: Vector2) -> Vector2:
+	var size: Vector2 = bolt_size()
+	var count: int = bolt_directions()
+	var best: Vector2 = Vector2.ZERO
+	var best_hits: int = 0
+	for i: int in count:
+		var direction: Vector2 = Vector2.from_angle(TAU * i / count)
+		var hits: int = HeroItems.enemies_on_line_in(get_tree(), from, from + direction * size.x, size.y).size()
+		if hits > best_hits:
+			best_hits = hits
+			best = direction
+	return best
+
+
+## Enemies Lightning Bolt would hit now (bot); empty without a direction.
 func bolt_line_targets(from: Vector2) -> Array[Enemy]:
-	var target: Enemy = bolt_target(from)
-	if target == null:
+	var direction: Vector2 = bolt_direction(from)
+	if direction == Vector2.ZERO:
 		return []
 	var size: Vector2 = bolt_size()
-	return HeroItems.enemies_on_line_in(get_tree(), from, HeroItems.line_end(from, target.global_position, size.x), size.y)
+	return HeroItems.enemies_on_line_in(get_tree(), from, from + direction * size.x, size.y)
 
 
 ## Lightning Bolt (SRD 5.2.1): 8d6 lightning (+ cards and Ruin) rolled once; every enemy touching the
@@ -910,6 +927,22 @@ func orb_leap_target(from_enemy: Enemy, at: Vector2) -> Enemy:
 	return best
 
 
+## Reach of a mote spell, px (T-020, prototype.md §4b: Chromatic Orb 675 = SRD 90 ft, Ice Knife 450 = 60 ft);
+## INF when the spell has no range_px.
+static func shot_range(id: String) -> float:
+	var params: Dictionary = Data.spells.get(id, {}).get("params", {})
+	return float(params["range_px"]) if params.has("range_px") else INF
+
+
+## Target of a mote spell (Chromatic Orb, Ice Knife): the nearest living enemy by edge within
+## shot_range(id); null when there is none (no cast, the slot stays).
+func shot_target(id: String, from: Vector2) -> Enemy:
+	var target: Enemy = SpellCaster.nearest_enemy(get_tree(), from)
+	if target == null or SpellCaster.edge_distance(from, target) > shot_range(id):
+		return null
+	return target
+
+
 ## Sends a Chromatic Orb / Ice Knife mote from `from` to a target; it follows the target and hits on
 ## arrival (projectile_speed). leaped — the second flight of the orb (it does not leap again).
 func launch_mote(id: String, face: int, mode: DiceMode, from: Vector2, target: Enemy, leaped: bool = false) -> void:
@@ -1015,10 +1048,10 @@ func ice_knife(face: int, mode: DiceMode, target: Enemy) -> Dictionary:
 	var hit: int = roll_damage(spell_caster.damage_for(id), face, mode)
 	target.take_damage(hit, doubles_dice(face), Enemy.HitStyle.NORMAL, id)
 	var burst_type: String = str(params.get("burst_type", "cold"))
-	var burst_dice: DamageDice = DamageDice.parse(str(params.get("burst_dice", "")))
+	var burst_dice: DamageDice = spell_caster.burst_damage_for(id)
 	var burst: int = 0
 	if burst_dice != null:
-		burst = roll_damage(burst_dice.modified(0, spell_caster.type_bonus(burst_type)), face, mode)
+		burst = roll_damage(burst_dice, face, mode)
 	var radius: float = spell_caster.radius_for(id)
 	var result: Array[Dictionary] = _save_for_half(enemies_in_radius(center, radius), id, burst, face)
 	var gold: bool = Dice.is_nat20(face)
@@ -1030,16 +1063,21 @@ func ice_knife(face: int, mode: DiceMode, target: Enemy) -> Dictionary:
 
 
 ## Centre of a Grease puddle (prototype.md §4b): the mean position of the crowd_size (5) enemies
-## nearest to `from` by edge; `from` itself when there is nobody.
+## nearest to `from` by edge; `from` itself when there is nobody. T-020: between the hero and the
+## crowd — never further than max_center_px (100) from `from`.
 func grease_center(from: Vector2) -> Vector2:
-	var count: int = int(Data.spells["grease"]["params"].get("crowd_size", 5))
+	var params: Dictionary = Data.spells["grease"]["params"]
+	var count: int = int(params.get("crowd_size", 5))
 	var near: Array[Enemy] = SpellCaster.nearest_enemies(get_tree(), from, count)
 	if near.is_empty():
 		return from
 	var sum: Vector2 = Vector2.ZERO
 	for enemy: Enemy in near:
 		sum += enemy.global_position
-	return sum / near.size()
+	var crowd: Vector2 = sum / near.size()
+	if params.has("max_center_px"):
+		return from + (crowd - from).limit_length(float(params["max_center_px"]))
+	return crowd
 
 
 ## Side of the Grease square, px (radius_px column: 150).
@@ -1200,10 +1238,12 @@ func misty_step() -> void:
 
 func _start_roll(id: String) -> void:
 	_pending = {"spell_id": id, "face": Dice.d20(), "mode": dice_mode, "left": roll_seconds}
-	if AREA_SPELLS.has(id) or id == "lightning_bolt":
-		var target: Enemy = area_target(id, hero.global_position) if AREA_SPELLS.has(id) \
-			else bolt_target(hero.global_position)
+	if AREA_SPELLS.has(id):
+		var target: Enemy = area_target(id, hero.global_position)
 		_pending["point"] = target.global_position if target != null else hero.global_position
+	elif id == "lightning_bolt":
+		var direction: Vector2 = bolt_direction(hero.global_position)
+		_pending["point"] = hero.global_position + (direction if direction != Vector2.ZERO else Vector2.RIGHT)
 	_die.start()
 	roll_started.emit(id)
 

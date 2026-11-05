@@ -213,6 +213,8 @@ func test_ordinary_roll_keeps_time() -> void:
 	var rat: Enemy = (main.get_node("Spawner") as Spawner).spawn("giant_rat", true)  # T-019: a target
 	rat.max_health = 100000.0
 	rat.health = 100000.0
+	rat.set_physics_process(false)
+	rat.global_position = player.global_position + Vector2(200.0, 0.0)  # T-020: within the orb's 675 px
 	for face: int in [1, 7, 11, 19]:
 		assert_int(caster.try_cast(0)).is_equal(ManualCaster.Result.CAST)
 		caster._pending["face"] = face
