@@ -110,9 +110,9 @@ func advance(delta: float) -> Array[Dictionary]:
 
 
 func _save(enemy: Enemy) -> Dictionary:
-	var save: int = Dice.d20() + enemy.save_bonus
-	var saved: bool = save >= dc
+	var throw: Dictionary = enemy.save_against("DEX", dc)  # T-021: Restrained — Disadvantage
+	var saved: bool = throw["saved"]
 	if not saved:
 		enemy.apply_prone(prone_seconds, prone_speed)
 	save_made.emit(enemy, saved)
-	return {"enemy": enemy, "save": save, "saved": saved}
+	return {"enemy": enemy, "save": throw["save"], "saved": saved}

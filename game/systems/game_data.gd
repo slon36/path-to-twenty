@@ -4,6 +4,7 @@ extends Node
 ## T-013: and data/subclasses.csv (subclasses of level 3, D-034; effect_params parsed like params).
 ## T-016: and data/items.csv (magic items of the ogre chest, D-039; params parsed like spells).
 ## T-020: and data/tempo.csv (tempo modes of F7, D-041, prototype.md §4c; see Tempo).
+## T-021: enemies.csv has creature_type (SRD: beast, humanoid, undead, giant — Hold Person targets humanoids).
 ## Registered as autoload "Data" (T-004; no class_name, conventions.md §4), loaded once at start.
 ## Columns — docs/templates.md («Заклинание», «Враг»). Values are kept as strings;
 ## the systems that use them convert numbers themselves. Exception: the spell column params
@@ -25,7 +26,7 @@ const SPELL_COLUMNS: PackedStringArray = [
 const ENEMY_COLUMNS: PackedStringArray = [
 	"id", "name_en", "name_ru", "role", "hp_base", "hp_growth_per_min", "speed", "damage",
 	"attack_pattern", "ac", "save_bonus", "first_minute", "spawn", "xp", "teaches", "source",
-	"numbers_from", "status",
+	"numbers_from", "status", "creature_type",
 ]
 ## DM Roll events (T-009, templates.md «Событие Броска Мастера»).
 const DM_ROLL_COLUMNS: PackedStringArray = ["face_from", "face_to", "id", "effect", "duration_s", "tone"]

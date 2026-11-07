@@ -1,7 +1,7 @@
-id,name_en,name_ru,role,hp_base,hp_growth_per_min,speed,damage,attack_pattern,ac,save_bonus,first_minute,spawn,xp,teaches,source,numbers_from,status
-giant_rat,Giant Rat,Гигантская крыса,swarm,7,0.2,120,1,contact 1/s,13,0,0,stream,1,автоатаки сильные,SRD,"prototype.md, стартовое",в прототипе
-wolf,Wolf,Волк,fast,11,0.2,260,2,contact 1/s,12,1,1,stream,2,двигайся,SRD,"prototype.md, стартовое",в прототипе
-goblin_archer,Goblin Archer,Гоблин-лучник,ranged,7,0.2,100,2,arrow; keeps distance 300 px,12,1,2,stream,2,нельзя стоять,SRD,"prototype.md, стартовое",в прототипе
-zombie,Zombie,Зомби,tank,15,0.2,70,3,contact 1/s,8,3,2.5,stream,3,площадь против толпы,SRD,"prototype.md, стартовое",в прототипе
-ogre,Ogre,Огр,elite,200,0,90,6,contact 1/s; charge with 1 s warning; single spawn,11,2,3,once,25,потратить ячейку вовремя,SRD,"prototype.md, стартовое",в прототипе
-bone_warden,Bone Warden,Костяной страж,boss,950,0,60,8-12,circle slam with 1 s red warning; summons 6 giant rats; invulnerable while 3 totems (40 hp) stand; 15 s window,14,3,5.5,once,0,сломать тотемы — окно 15 с,own,"prototype.md, стартовое",в прототипе
+id,name_en,name_ru,role,hp_base,hp_growth_per_min,speed,damage,attack_pattern,ac,save_bonus,first_minute,spawn,xp,teaches,source,numbers_from,status,creature_type
+giant_rat,Giant Rat,Гигантская крыса,swarm,7,0.2,120,1,contact 1/s,13,0,0,stream,1,автоатаки сильные,SRD,"prototype.md, стартовое",в прототипе,beast
+wolf,Wolf,Волк,fast,11,0.2,260,2,contact 1/s,12,1,1,stream,2,двигайся,SRD,"prototype.md, стартовое",в прототипе,beast
+goblin_archer,Goblin Archer,Гоблин-лучник,ranged,7,0.2,100,2,arrow; keeps distance 300 px,12,1,2,stream,2,нельзя стоять,SRD,"prototype.md, стартовое",в прототипе,humanoid
+zombie,Zombie,Зомби,tank,15,0.2,70,3,contact 1/s,8,3,2.5,stream,3,площадь против толпы,SRD,"prototype.md, стартовое",в прототипе,undead
+ogre,Ogre,Огр,elite,200,0,90,6,contact 1/s; charge with 1 s warning; single spawn,11,2,3,once,25,потратить ячейку вовремя,SRD,"prototype.md, стартовое",в прототипе,giant
+bone_warden,Bone Warden,Костяной страж,boss,950,0,60,8-12,circle slam with 1 s red warning; summons 6 giant rats; invulnerable while 3 totems (40 hp) stand; 15 s window,14,3,5.5,once,0,сломать тотемы — окно 15 с,own,"prototype.md, стартовое",в прототипе,undead

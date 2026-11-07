@@ -20,12 +20,19 @@ extends CharacterBody2D
 ## damage_dealt reports the health it really took (for the bot damage stats).
 ## T-019 (D-041, Grease): Prone for a short time — speed ×prone factor (0.5) and the body is drawn
 ## lying flat (wide and low, darker), so the owner sees who fell.
+## T-021 (D-041, SRD 5.2.1 conditions, prototype.md §4b): creature_type (enemies.csv: Hold Person takes
+## humanoids only). Restrained (Web): speed 0, DEX saves with Disadvantage (two d20, the lower);
+## grey threads over the body. Paralyzed (Hold Person): speed 0, no attacks, STR and DEX saves fail;
+## a repeat WIS save every resave_every s ends it; pale violet look. Saves go through save_against().
+## A fire hit (source type fire, or damage_type "fire") calls FIRE_GROUP (webs) with its circle.
 
 signal died(enemy: Enemy)
 ## style tells the damage number how to look (HitStyle.SYNERGY — orange, T-007).
 signal damaged(enemy: Enemy, amount: int, is_crit: bool, style: HitStyle)
 ## Health this hit really took (overkill not counted; a blocked hit — 0) and its source (T-014).
 signal damage_dealt(enemy: Enemy, amount: int, source: String)
+## Paralyzed ended (T-021): saved — a repeat save ended it; false — its time ran out.
+signal paralysis_ended(enemy: Enemy, saved: bool)
 
 ## NORMAL — a usual hit; SYNERGY — extra damage of a spell synergy (D-031), shown separately;
 ## BLOCKED — the hit was taken by a shield (boss with standing totems, T-010): amount 0.
@@ -37,6 +44,15 @@ enum Shape { CIRCLE, OVAL }
 const BURNING_SOURCE: String = "burning"
 ## Group of all living enemies: spells look for targets here.
 const GROUP: StringName = &"enemies"
+## Nodes told about every fire hit on an enemy (T-021: webs burn): on_fire_hit(center, radius).
+const FIRE_GROUP: StringName = &"fire_listeners"
+## Damage sources that are fire whatever the spell row says (T-021): Burning ticks, the Thunderwave
+## synergy «огненная волна», a burning web.
+const FIRE_SOURCES: PackedStringArray = ["burning", "synergy", "web_fire"]
+## Creature type of Hold Person targets (SRD 5.2.1: Humanoid).
+const HUMANOID: String = "humanoid"
+## Abilities that fail automatically while Paralyzed (SRD 5.2.1).
+const PARALYZED_FAILS: PackedStringArray = ["STR", "DEX"]
 
 ## Contact damage interval, s (prototype.md §6: «контактный урон — раз в 1 с»).
 const CONTACT_INTERVAL: float = 1.0
@@ -86,6 +102,11 @@ const OVAL_WIDTH: float = 0.75
 ## Prone look (T-019, looks only): the body is squashed to lie flat and a little darker.
 @export var prone_draw_scale: Vector2 = Vector2(1.35, 0.55)
 @export var prone_darken: float = 0.3
+## Restrained look (T-021, looks only): grey web threads over the body.
+@export var restrained_thread_color: Color = Color(0.86, 0.86, 0.86, 0.9)
+## Paralyzed look (T-021, looks only): the body pales and gets a pale violet outline.
+@export var paralyzed_fill_color: Color = Color(0.8, 0.78, 0.9)
+@export var paralyzed_outline_color: Color = Color(0.85, 0.7, 1.0)
 
 var enemy_id: String = ""
 ## Column role: swarm, fast, ranged, tank, elite, boss.
@@ -95,6 +116,8 @@ var shape: Shape = Shape.CIRCLE
 var xp: int = 0
 ## Saving throw bonus, column save_bonus (T-007): d20 + save_bonus ≥ the hero's DC — half damage.
 var save_bonus: int = 0
+## Column creature_type (T-021): beast, humanoid, undead, giant.
+var creature_type: String = ""
 var max_health: float = 1.0
 var health: float = 1.0
 ## px/s, column speed.
@@ -128,6 +151,13 @@ var _shock_left: float = 0.0
 ## Prone (T-019, Grease): seconds left and the speed factor meanwhile (0.5 — crawls).
 var _prone_left: float = 0.0
 var _prone_factor: float = 1.0
+## Restrained (T-021, Web): seconds left.
+var _restrained_left: float = 0.0
+## Paralyzed (T-021, Hold Person): seconds left, seconds to the next repeat save, its DC and step.
+var _paralyzed_left: float = 0.0
+var _resave_left: float = 0.0
+var _resave_dc: int = 0
+var _resave_every: float = 0.0
 
 
 func _enter_tree() -> void:
@@ -141,13 +171,21 @@ func _physics_process(delta: float) -> void:
 	if is_dead() or not active or not is_instance_valid(target):
 		velocity = Vector2.ZERO
 		return
-	if is_shocked() and not moves_while_shocked:
+	if is_paralyzed() or (is_shocked() and not moves_while_shocked):
 		velocity = Vector2.ZERO  # T-012: stands still, its own clocks (charge, bow) wait too
+	elif is_restrained():
+		velocity = Vector2.ZERO  # T-021: held by a web, it still attacks
+		hold(delta)
 	else:
 		move(delta)
-	update_contact(delta, is_touching(target) and not is_shocked())
+	update_contact(delta, is_touching(target) and not is_shocked() and not is_paralyzed())
 	if shape == Shape.OVAL:
 		queue_redraw()  # the oval turns with the moving direction
+
+
+## One step while Restrained (T-021): no movement; roles that attack from afar override it (archer).
+func hold(_delta: float) -> void:
+	pass
 
 
 ## One step of movement: straight to the hero. Roles with their own behaviour override it.
@@ -159,6 +197,8 @@ func move(_delta: float) -> void:
 func _draw() -> void:
 	var fill: Color = current_fill()
 	var line_color: Color = burning_outline_color if is_burning() else outline_color
+	if is_paralyzed() and not is_burning():
+		line_color = paralyzed_outline_color
 	var line_width: float = burning_outline_width if is_burning() else 2.0
 	var squash: Vector2 = prone_draw_scale if is_prone() else Vector2.ONE
 	if shape == Shape.OVAL:
@@ -171,6 +211,18 @@ func _draw() -> void:
 		var shock_radius: float = radius + (line_width if is_burning() else 0.0)
 		draw_arc(Vector2.ZERO, shock_radius, 0.0, TAU, 24, shocked_outline_color, shocked_outline_width, true)
 	draw_set_transform(Vector2.ZERO)
+	if is_restrained():
+		_draw_threads()
+
+
+## Web threads over a Restrained enemy (T-021): three grey strands across the body and a loose ring.
+func _draw_threads() -> void:
+	var r: float = radius * 1.15
+	for i: int in 3:
+		var angle: float = PI * i / 3.0 + 0.3
+		var along: Vector2 = Vector2.from_angle(angle) * r
+		draw_line(-along, along, restrained_thread_color, 1.5, true)
+	draw_arc(Vector2.ZERO, radius * 0.7, 0.0, TAU, 12, Color(restrained_thread_color, 0.6), 1.0, true)
 
 
 ## Outline colours drawn now, inside out (T-013 tests): the base or Burning one, then Shocked.
@@ -185,6 +237,8 @@ func outline_colors() -> Array[Color]:
 func current_fill() -> Color:
 	if is_hit_flashing():
 		return hit_flash_color
+	if is_paralyzed():
+		return body_color.lerp(paralyzed_fill_color, 0.6)
 	var fill: Color = slowed_color if is_slowed() else body_color
 	return fill.darkened(prone_darken) if is_prone() else fill
 
@@ -266,6 +320,7 @@ func setup(id: String, run_minutes: float) -> bool:
 	speed = float(row["speed"])
 	xp = int(row["xp"])
 	save_bonus = int(row["save_bonus"])
+	creature_type = str(row.get("creature_type", ""))
 	var damage: Vector2i = parse_damage(row["damage"])
 	damage_min = damage.x
 	damage_max = damage.y
@@ -315,7 +370,10 @@ func roll_contact_damage() -> int:
 ## Lowers health and emits damaged (for damage numbers); at 0 leaves the group "enemies",
 ## emits died and removes the enemy. is_crit — natural 20 of an auto attack (D-028).
 ## source — who dealt it (T-014: spell id, "burning", "synergy"; empty — DamageStats «other»).
-func take_damage(amount: int, is_crit: bool = false, style: HitStyle = HitStyle.NORMAL, source: String = "") -> void:
+## damage_type (T-021) — the type when the spell row does not tell it (Chromatic Orb: its element);
+## empty — from the source. A fire hit tells FIRE_GROUP (webs catch fire).
+func take_damage(amount: int, is_crit: bool = false, style: HitStyle = HitStyle.NORMAL, source: String = "",
+		damage_type: String = "") -> void:
 	if is_dead() or amount <= 0:
 		return
 	var dealt: float = minf(float(amount), health)
@@ -323,6 +381,8 @@ func take_damage(amount: int, is_crit: bool = false, style: HitStyle = HitStyle.
 	start_hit_flash()
 	damaged.emit(self, amount, is_crit, style)
 	damage_dealt.emit(self, roundi(dealt), source)
+	if is_inside_tree() and is_fire(source, damage_type):
+		get_tree().call_group(FIRE_GROUP, &"on_fire_hit", global_position, radius)
 	if health == 0.0:
 		active = false
 		remove_from_group(GROUP)
@@ -332,6 +392,93 @@ func take_damage(amount: int, is_crit: bool = false, style: HitStyle = HitStyle.
 
 func is_dead() -> bool:
 	return health <= 0.0
+
+
+## True when a hit is fire (T-021): damage_type when given, else Burning / synergy / web fire or the
+## damage_type of the source spell row.
+static func is_fire(source: String, damage_type: String = "") -> bool:
+	if not damage_type.is_empty():
+		return damage_type == "fire"
+	if FIRE_SOURCES.has(source):
+		return true
+	return str(Data.spells.get(source, {}).get("damage_type", "")) == "fire"
+
+
+func is_humanoid() -> bool:
+	return creature_type == HUMANOID
+
+
+## A saving throw (T-021; SRD 5.2.1): d20 + save_bonus ≥ dc. Paralyzed — STR and DEX fail without a
+## roll (save 0); Restrained — DEX with Disadvantage (two d20, the lower). Returns {"save", "saved"}.
+func save_against(ability: String, dc: int) -> Dictionary:
+	if is_paralyzed() and PARALYZED_FAILS.has(ability):
+		return {"save": 0, "saved": false}
+	var face: int = Dice.d20()
+	if is_restrained() and ability == "DEX":
+		face = mini(face, Dice.d20())
+	var save: int = face + save_bonus
+	return {"save": save, "saved": save >= dc}
+
+
+## Restrained (T-021, Web; SRD condition): for seconds speed 0 and DEX saves with Disadvantage.
+## A new one keeps the longer time.
+func apply_restrained(seconds: float) -> void:
+	if is_dead() or seconds <= 0.0:
+		return
+	if not is_restrained():
+		queue_redraw()
+	_restrained_left = maxf(_restrained_left, seconds)
+
+
+## Frees a Restrained enemy at once (the web burned or ended).
+func clear_restrained() -> void:
+	if is_restrained():
+		_restrained_left = 0.0
+		queue_redraw()
+
+
+func is_restrained() -> bool:
+	return _restrained_left > 0.0
+
+
+func restrained_time_left() -> float:
+	return _restrained_left
+
+
+## Paralyzed (T-021, Hold Person; SRD condition): for seconds no movement, no attacks, STR and DEX saves
+## fail; every resave_every s a WIS save against dc — success ends it. A new one keeps the longer time.
+func apply_paralyzed(seconds: float, dc: int, resave_every: float) -> void:
+	if is_dead() or seconds <= 0.0:
+		return
+	if not is_paralyzed():
+		_resave_left = resave_every
+		queue_redraw()
+	_paralyzed_left = maxf(_paralyzed_left, seconds)
+	_resave_dc = dc
+	_resave_every = resave_every
+
+
+func is_paralyzed() -> bool:
+	return _paralyzed_left > 0.0
+
+
+func paralyzed_time_left() -> float:
+	return _paralyzed_left
+
+
+## Ends Paralyzed now; saved — a repeat save ended it (paralysis_ended).
+func end_paralysis(saved: bool) -> void:
+	if not is_paralyzed():
+		return
+	_paralyzed_left = 0.0
+	_resave_left = 0.0
+	queue_redraw()
+	paralysis_ended.emit(self, saved)
+
+
+## A hit from within reach on this enemy is a crit (T-021, SRD Paralyzed: Shocking Grasp aura).
+func takes_auto_crit() -> bool:
+	return is_paralyzed()
 
 
 ## Slowed (prototype.md §4, Ray of Frost): speed −fraction for seconds.
@@ -370,6 +517,8 @@ func shock_time_left() -> float:
 
 ## Speed with conditions and the DM Roll multiplier applied, px/s (T-019: Prone ×its factor too).
 func current_speed() -> float:
+	if is_restrained() or is_paralyzed():
+		return 0.0  # T-021: held by a web or paralyzed
 	var base: float = speed * speed_multiplier
 	if is_prone():
 		base *= _prone_factor
@@ -415,10 +564,17 @@ func burning_time_left() -> float:
 	return _burn_left
 
 
-## Ticks timed conditions (Slowed, Burning, Shocked, Prone).
+## Ticks timed conditions (Slowed, Burning, Shocked, Prone; T-021: Restrained, Paralyzed).
 func tick_status(delta: float) -> void:
 	if is_dead():
 		return
+	if _restrained_left > 0.0:
+		_restrained_left = maxf(_restrained_left - delta, 0.0)
+		if _restrained_left <= TIME_EPSILON:
+			_restrained_left = 0.0
+			queue_redraw()
+	if _paralyzed_left > 0.0:
+		_tick_paralysis(delta)
 	if _shock_left > 0.0:
 		_shock_left = maxf(_shock_left - delta, 0.0)
 		if _shock_left <= TIME_EPSILON:
@@ -437,6 +593,22 @@ func tick_status(delta: float) -> void:
 			queue_redraw()
 	if _burn_left > 0.0:
 		_tick_burning(delta)
+
+
+## Paralyzed time and its repeat WIS save every _resave_every s (T-021).
+func _tick_paralysis(delta: float) -> void:
+	_paralyzed_left = maxf(_paralyzed_left - delta, 0.0)
+	if _paralyzed_left <= TIME_EPSILON:
+		_paralyzed_left = TIME_EPSILON  # still paralyzed for end_paralysis
+		end_paralysis(false)
+		return
+	if _resave_every <= 0.0:
+		return
+	_resave_left -= delta
+	if _resave_left <= TIME_EPSILON:
+		_resave_left += _resave_every
+		if save_against("WIS", _resave_dc)["saved"]:
+			end_paralysis(true)
 
 
 func _tick_burning(delta: float) -> void:

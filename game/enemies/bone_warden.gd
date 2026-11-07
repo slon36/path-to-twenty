@@ -254,7 +254,8 @@ func advance_window(delta: float) -> void:
 
 
 ## While shielded a hit does nothing: a blocked «0» for the damage number.
-func take_damage(amount: int, is_crit: bool = false, style: HitStyle = HitStyle.NORMAL, source: String = "") -> void:
+func take_damage(amount: int, is_crit: bool = false, style: HitStyle = HitStyle.NORMAL, source: String = "",
+		damage_type: String = "") -> void:
 	if is_dead() or amount <= 0:
 		return
 	if is_shielded():
@@ -262,7 +263,7 @@ func take_damage(amount: int, is_crit: bool = false, style: HitStyle = HitStyle.
 		damaged.emit(self, 0, false, HitStyle.BLOCKED)
 		damage_dealt.emit(self, 0, source)
 		return
-	super.take_damage(amount, is_crit, style, source)
+	super.take_damage(amount, is_crit, style, source, damage_type)
 
 
 func _on_totem_died(totem: Enemy) -> void:
