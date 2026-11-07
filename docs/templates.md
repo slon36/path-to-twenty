@@ -1,5 +1,5 @@
 # Templates — шаблоны контента
-_Версия: 1.9 · обновлено: 2026-11-04 · правки по T-002…T-018_
+_Версия: 2.0 · обновлено: 2026-11-07 · правки по T-002…T-021_
 
 > Любой новый контент описывается по этим шаблонам — так документы остаются единообразными,
 > а Claude Code может переносить их в данные игры без догадок.
@@ -58,7 +58,9 @@ save (none|DEX|CON|WIS…), condition, upgrades (через ;), synergy, source 
 Колонки:
 `id, name_en, name_ru, role (swarm|fast|ranged|tank|exploder|summoner|elite|boss|special),
 hp_base, hp_growth_per_min, speed, damage, attack_pattern, ac, save_bonus,
-first_minute, spawn (stream|once), teaches, xp, source (SRD|own), numbers_from, status`
+first_minute, spawn (stream|once), teaches, xp, source (SRD|own), numbers_from, status,
+creature_type (beast|humanoid|undead|giant)`
+- creature_type — тип существа SRD (T-021): Удержание личности берёт только `humanoid`.
 - spawn — как враг появляется: stream — поток с минуты first_minute (крыса по кривой интервала,
   остальные по 1 каждые 4 с); once — один раз ровно в first_minute (элита, босс). (T-008)
 - xp — опыт за убийство (кристалл); у босса 0 — забег после него заканчивается.
