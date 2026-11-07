@@ -50,6 +50,12 @@ extends Node2D
 ## ground_slow for ground_s. Vitriolic Sphere: 8d4 acid r150, DEX half; who failed takes later_dice
 ## acid later_s after (rolled with the cast: crit and face multiplier apply). All damaging ones are
 ## casts: cast die, Fate crit, Ruin +2 (fire / lightning only), «+1 die» on damage_dice.
+## T-021 (D-040, D-041, prototype.md §4b): button 2 (level 3) — Misty Step / Web / Hold Person; Lightning
+## Bolt line 114 px wide. Web: a WebPool of 150 px at the centre of the crowd_size nearest enemies, no
+## die; saves, Restrained and the fire are the pool's. Hold Person: the nearest humanoid within range_px
+## by edge (not already Paralyzed), WIS save, a failure — Paralyzed paralyzed_s with a repeat save every
+## resave_every_s (Enemy). No humanoid — no cast, the slot stays, «immune» over the nearest enemy.
+## Saves go through Enemy.save_against (Restrained: DEX with Disadvantage; Paralyzed: DEX fails).
 
 signal spell_cast(spell_id: String)
 ## A cast did not happen: button 0..2 and the reason (Result).
@@ -81,6 +87,12 @@ signal orb_leaped(from: Vector2, to: Enemy)
 signal ice_knife_released(center: Vector2, natural_20: bool)
 ## Grease puddle made (T-019: its sound).
 signal grease_created(pool: GreasePool)
+## Web made (T-021: its sound, the bot log).
+signal web_created(web: WebPool)
+## Hold Person went off (T-021): its target and the save; saved — the target resisted.
+signal hold_cast(target: Enemy, saved: bool)
+## Hold Person found no humanoid (T-021): «immune» shows over `enemy` (the nearest one; null — none).
+signal hold_immune(enemy: Enemy)
 ## Ice Storm / Vitriolic Sphere went off at center (T-019: shake and sound like Fireball's).
 signal blast_released(spell_id: String, center: Vector2, radius: float, natural_20: bool)
 ## A Fate crit on a face below 20 (T-013): purple, no slow motion.
@@ -98,7 +110,7 @@ const BUTTON_SPELLS: PackedStringArray = ["chromatic_orb", "misty_step", "fireba
 ## Options of each button when it opens (T-018, D-040; T-019, D-041, prototype.md §4b); one option —
 ## no choice. Thunderwave and Burning Hands are off (D-041): their code stays, they are not offered.
 const BUTTON_OPTIONS: Array = [
-	["chromatic_orb", "ice_knife", "grease"], ["misty_step"],
+	["chromatic_orb", "ice_knife", "grease"], ["misty_step", "web", "hold_person"],
 	["fireball", "lightning_bolt", "ice_storm", "vitriolic_sphere"],
 ]
 ## Elements of Chromatic Orb on its card (SRD 5.2.1: our four of six; prototype.md §4b), the first —
@@ -184,6 +196,10 @@ static var dice_mode: DiceMode = DiceMode.UP_ONLY
 @export var ground_slow_refresh: float = 0.1
 ## Size of the Chromatic Orb / Ice Knife mote, px (looks).
 @export var mote_radius: float = 8.0
+## Hold Person ring over its target (T-021, looks).
+@export var hold_color: Color = Color(0.85, 0.7, 1.0, 0.9)
+## Status words over enemies (T-021, looks): this far above the enemy edge, px.
+@export var word_height: float = 18.0
 
 ## Hero, damage numbers source and slots — set by Player.setup through setup().
 var hero: Player = null
@@ -351,6 +367,8 @@ func try_cast(button: int) -> Result:
 	elif not slots.spend(circle_of(button), int(Data.spells[id]["slot_cost"])):
 		reason = Result.NO_SLOT
 	if reason != Result.CAST:
+		if reason == Result.NO_TARGET and id == "hold_person":
+			_show_immune(SpellCaster.nearest_enemy(get_tree(), hero.global_position))
 		cast_failed.emit(button, reason)
 		return reason
 	if ROLLED_SPELLS.has(id):
@@ -359,6 +377,10 @@ func try_cast(button: int) -> Result:
 		misty_step()
 	elif id == "grease":
 		grease(grease_center(hero.global_position))
+	elif id == "web":
+		web(web_center(hero.global_position))
+	elif id == "hold_person":
+		hold_person(hold_target(hero.global_position))
 	spell_cast.emit(id)
 	return Result.CAST
 
@@ -372,8 +394,10 @@ func has_target(id: String, from: Vector2) -> bool:
 		return bolt_direction(from) != Vector2.ZERO
 	if SHOT_SPELLS.has(id):
 		return shot_target(id, from) != null
-	if id == "grease":
+	if id == "grease" or id == "web":
 		return SpellCaster.nearest_enemy(get_tree(), from) != null
+	if id == "hold_person":
+		return hold_target(from) != null
 	return true
 
 
@@ -670,10 +694,10 @@ func fireball(face: int, mode: DiceMode, center: Vector2) -> Array[Dictionary]:
 	var dc: int = save_dc()
 	var result: Array[Dictionary] = []
 	for enemy: Enemy in enemies_in_radius(center, radius):
-		var save: int = Dice.d20() + enemy.save_bonus
-		var saved: bool = save >= dc
+		var throw: Dictionary = enemy.save_against("DEX", dc)
+		var saved: bool = throw["saved"]
 		var dealt: int = damage_after_save(amount, saved)
-		result.append({"enemy": enemy, "save": save, "saved": saved, "amount": dealt})
+		result.append({"enemy": enemy, "save": throw["save"], "saved": saved, "amount": dealt})
 		enemy.take_damage(dealt, doubles_dice(face), Enemy.HitStyle.NORMAL, id)
 	var gold: bool = Dice.is_nat20(face)
 	var color: Color = natural_20_effect_color if gold else DAMAGE_COLORS.get(row["damage_type"], Color.WHITE)
@@ -855,11 +879,11 @@ func _save_for_half(targets: Array[Enemy], id: String, amount: int, face: int) -
 	var dc: int = save_dc()
 	var result: Array[Dictionary] = []
 	for enemy: Enemy in targets:
-		var save: int = Dice.d20() + enemy.save_bonus
-		var saved: bool = save >= dc
+		var throw: Dictionary = enemy.save_against("DEX", dc)
+		var saved: bool = throw["saved"]
 		var dealt: int = damage_after_save(amount, saved)
-		result.append({"enemy": enemy, "save": save, "saved": saved, "amount": dealt})
-		enemy.take_damage(dealt, doubles_dice(face), Enemy.HitStyle.NORMAL, id)
+		result.append({"enemy": enemy, "save": throw["save"], "saved": saved, "amount": dealt})
+		enemy.take_damage(dealt, doubles_dice(face), Enemy.HitStyle.NORMAL, id, _look_type(id))
 	return result
 
 
@@ -1015,7 +1039,7 @@ func orb_hit(face: int, mode: DiceMode, target: Enemy, leaped: bool = false) -> 
 		rolled += die_face
 	var amount: int = maxi(roundi(rolled * multiplier(face, mode)), 0)
 	var at: Vector2 = target.global_position
-	target.take_damage(amount, doubles_dice(face), Enemy.HitStyle.NORMAL, id)
+	target.take_damage(amount, doubles_dice(face), Enemy.HitStyle.NORMAL, id, orb_element)
 	var gold: bool = Dice.is_nat20(face)
 	orb_struck.emit(target, faces, amount, gold)
 	var color: Color = natural_20_effect_color if gold else DAMAGE_COLORS.get(orb_element, Color.WHITE)
@@ -1046,7 +1070,7 @@ func ice_knife(face: int, mode: DiceMode, target: Enemy) -> Dictionary:
 	var params: Dictionary = Data.spells[id]["params"]
 	var center: Vector2 = target.global_position
 	var hit: int = roll_damage(spell_caster.damage_for(id), face, mode)
-	target.take_damage(hit, doubles_dice(face), Enemy.HitStyle.NORMAL, id)
+	target.take_damage(hit, doubles_dice(face), Enemy.HitStyle.NORMAL, id, "piercing")
 	var burst_type: String = str(params.get("burst_type", "cold"))
 	var burst_dice: DamageDice = spell_caster.burst_damage_for(id)
 	var burst: int = 0
@@ -1112,6 +1136,125 @@ func grease(center: Vector2) -> GreasePool:
 	pool.advance(0.0)
 	grease_created.emit(pool)
 	return pool
+
+
+# --- Spellbook part 3: button 2 (T-021, D-041, prototype.md §4b) -----------------------------
+
+## Centre of a Web (prototype.md §4b): the mean position of the crowd_size (5) enemies nearest to `from`
+## by edge; `from` itself when there is nobody.
+func web_center(from: Vector2) -> Vector2:
+	var count: int = int(Data.spells["web"]["params"].get("crowd_size", 5))
+	var near: Array[Enemy] = SpellCaster.nearest_enemies(get_tree(), from, count)
+	if near.is_empty():
+		return from
+	var sum: Vector2 = Vector2.ZERO
+	for enemy: Enemy in near:
+		sum += enemy.global_position
+	return sum / near.size()
+
+
+## Side of the Web square, px (radius_px column: 150).
+static func web_size() -> float:
+	return float(Data.spells["web"]["radius_px"])
+
+
+## Enemies a Web cast now would cover (bot); empty when there is no enemy.
+func web_targets(from: Vector2) -> Array[Enemy]:
+	if SpellCaster.nearest_enemy(get_tree(), from) == null:
+		return []
+	return GreasePool.enemies_on(get_tree(), web_center(from), web_size())
+
+
+## Web (SRD 5.2.1, prototype.md §4b): a WebPool of web_size() at center for duration_s with the hero's
+## DC now; enemies already in it save at once. No damage, no cast die. Returns the web (on the effects
+## layer; without it — on this caster, top_level).
+func web(center: Vector2) -> WebPool:
+	var params: Dictionary = Data.spells["web"]["params"]
+	var pool: WebPool = WebPool.new()
+	pool.size = web_size()
+	pool.duration = float(params.get("duration_s", 0))
+	pool.save_every = float(params.get("save_every_s", 1))
+	pool.burn_seconds = float(params.get("burn_s", 1))
+	pool.burn_dice = DamageDice.parse(str(params.get("burn_dice", "2d4")))
+	pool.dc = save_dc()
+	pool.save_made.connect(_on_web_save)
+	var parent: Node = effects if effects != null else self
+	if parent == self:
+		pool.top_level = true
+	parent.add_child(pool)
+	pool.global_position = center
+	pool.advance(0.0)
+	web_created.emit(pool)
+	return pool
+
+
+## Reach of Hold Person by edge, px (prototype.md §4b: 400).
+static func hold_range() -> float:
+	return float(Data.spells["hold_person"]["params"].get("range_px", 0))
+
+
+## Hold Person target (prototype.md §4b): the nearest living humanoid by edge within hold_range() that
+## is not Paralyzed yet; null when there is none.
+func hold_target(from: Vector2) -> Enemy:
+	var best: Enemy = null
+	var best_distance: float = INF
+	for node: Node in get_tree().get_nodes_in_group(Enemy.GROUP):
+		var enemy: Enemy = node as Enemy
+		if enemy == null or enemy.is_dead() or not enemy.is_inside_tree():
+			continue
+		if not enemy.is_humanoid() or enemy.is_paralyzed():
+			continue
+		var distance: float = SpellCaster.edge_distance(from, enemy)
+		if distance <= hold_range() and distance < best_distance:
+			best = enemy
+			best_distance = distance
+	return best
+
+
+## Hold Person (SRD 5.2.1, prototype.md §4b): a WIS save against the hero DC; a failure — Paralyzed for
+## paralyzed_s with a repeat save every resave_every_s. No damage, no cast die. Returns {"save", "saved"}.
+func hold_person(target: Enemy) -> Dictionary:
+	if target == null:
+		return {}
+	var params: Dictionary = Data.spells["hold_person"]["params"]
+	var dc: int = save_dc()
+	var throw: Dictionary = target.save_against("WIS", dc)
+	if not throw["saved"]:
+		target.apply_paralyzed(float(params.get("paralyzed_s", 0)), dc, float(params.get("resave_every_s", 0)))
+		show_word(target, "UI_STATUS_PARALYZED")
+	_ring(target.global_position, target.radius * 0.6, target.radius * 2.2, hold_color, false, wave_seconds)
+	hold_cast.emit(target, throw["saved"])
+	return throw
+
+
+## A status word (translation key) over an enemy on the effects layer (T-021). Returns it (null without
+## the effects layer or the enemy).
+func show_word(enemy: Enemy, key: String) -> StatusWord:
+	if effects == null or enemy == null or not is_instance_valid(enemy):
+		return null
+	var word: StatusWord = StatusWord.new()
+	word.key = key
+	effects.add_child(word)
+	word.global_position = enemy.global_position + Vector2(0.0, -enemy.radius - word_height)
+	return word
+
+
+## Hold Person pressed without a target: «immune» over the nearest enemy, unless the only humanoids in
+## reach are Paralyzed already (then there is nothing to say).
+func _show_immune(enemy: Enemy) -> void:
+	for node: Node in get_tree().get_nodes_in_group(Enemy.GROUP):
+		var other: Enemy = node as Enemy
+		if other != null and not other.is_dead() and other.is_humanoid() \
+				and SpellCaster.edge_distance(hero.global_position, other) <= hold_range():
+			return
+	if enemy != null:
+		show_word(enemy, "UI_STATUS_IMMUNE")
+	hold_immune.emit(enemy)
+
+
+func _on_web_save(enemy: Enemy, saved: bool) -> void:
+	if not saved:
+		show_word(enemy, "UI_STATUS_RESTRAINED")
 
 
 ## Ice Storm (SRD 5.2.1, prototype.md §4b): 2d10 bludgeoning (+ cards) + cold_dice cold rolled once,

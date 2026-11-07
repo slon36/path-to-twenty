@@ -133,3 +133,13 @@ UI_TEMPO_CHANGED,Tempo: %s,Темп: %s
 UI_TEMPO_NOW,current,сейчас
 UI_TEMPO_FAST,faster,быстрее
 UI_TEMPO_VERY_FAST,very fast,очень быстро
+SPELL_WEB_NAME,Web,Паутина
+SPELL_HOLD_PERSON_NAME,Hold Person,Удержание личности
+SPELL_WEB_DESC,"Sticky webs over the crowd hold enemies in place; fire burns them.","Липкая паутина над толпой держит врагов на месте; огонь её сжигает."
+SPELL_HOLD_PERSON_DESC,"A humanoid freezes in place; hits up close become crits.","Гуманоид застывает на месте; удары вплотную — криты."
+SPELL_MISTY_STEP_ROLE,"Escape: a short teleport where you move","Побег: короткий телепорт туда, куда идёшь"
+SPELL_WEB_ROLE,"No damage: the crowd is stuck; fire sets it alight","Без урона: толпа застряла; огонь поджигает"
+SPELL_HOLD_PERSON_ROLE,"Freeze a goblin: Shocking Grasp crits it","Замри, гоблин: Электрошок бьёт его критами"
+UI_STATUS_IMMUNE,immune,иммунитет
+UI_STATUS_RESTRAINED,restrained,опутан
+UI_STATUS_PARALYZED,paralyzed,парализован
