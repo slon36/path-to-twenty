@@ -161,7 +161,7 @@ func slam() -> int:
 	if not is_instance_valid(target) or not in_slam_area(target.global_position):
 		return 0
 	var amount: int = roll_slam_damage()
-	target.take_damage(amount)
+	target.take_damage(amount, enemy_id)
 	return amount
 
 

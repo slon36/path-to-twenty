@@ -1,5 +1,5 @@
 # Conventions — соглашения по коду Godot
-_Версия: 2.9 · обновлено: 2026-11-07 · основание: D-001, D-003, D-023, D-040, D-041 · правки по отчётам T-001…T-022_
+_Версия: 3.0 · обновлено: 2026-11-08 · основание: D-001, D-003, D-023, D-027, D-040, D-041 · правки по отчётам T-001…T-023_
 
 > Как устроен проект, чтобы любой файл находился за секунду, а Claude Code писал единообразно.
 > Значения с пометкой «стартовое» — проверим в прототипе и поправим.
@@ -31,7 +31,8 @@ game/                  ← всё игровое, по фичам: сцена и
                          на 3 ур.), subclass_badge.gd (значок подкласса у уровня); item_panel.gd
                          (опознание и выбор предмета), item_bar.gd, item_icon.gd, charge_pips.gd (T-016);
                          spell_choice_panel.gd (выбор заклинания кнопки, T-018);
-                         scroll_panel.gd (сундук со свитками: опознание и карточки «Свиток: …», T-022)
+                         scroll_panel.gd (сундук со свитками: опознание и карточки «Свиток: …», T-022);
+                         results_block.gd (итоги забега на экранах смерти и победы, T-023)
   main/                  … и ground.gd (узор земли и ориентиры, T-018; заменил grid.gd), shake_camera.gd (тряска), grey_world.gdshader (серый мир натуральной 20),
                          feel_director.gd (большие эффекты по уровням, F6, ограничитель тряски, T-015)
   pickups/               кристаллы опыта (сейчас лежат в enemies/, перенести при случае)
@@ -39,7 +40,8 @@ game/                  ← всё игровое, по фичам: сцена и
                          damage_dice.gd (разбор «3x1d4+1»), dm_roll.gd (Бросок Мастера),
                          damage_stats.gd (урон забега по источникам для бота, T-014),
                          sound.gd (автозагрузка Sound: звуки, шина Sound, M),
-                         tempo.gd (Tempo: режим темпа F7 и формулы рычагов, T-020)
+                         tempo.gd (Tempo: режим темпа F7 и формулы рычагов, T-020),
+                         run_journal.gd (RunJournal: журнал забега — runs.csv, choices.csv, T-023)
 data/                  ← таблицы контента и перевод
   translations.csv
   spells.csv, enemies.csv  (этап 2–4, формат — docs/templates.md; T-021: enemies.csv + creature_type)
@@ -91,7 +93,8 @@ docs/                  ← документы дизайна (главная к�
 ## 5. Управление
 - Действия в Input Map: `move_left`, `move_right`, `move_up`, `move_down`,
   `cast_1`, `cast_2`, `cast_3`, `use_item`, `pause`, `toggle_language` (отладка),
-  `debug_learn_spell` (отладка), `toggle_sound`, `volume_down`, `volume_up`, `toggle_shake`, `toggle_tempo`.
+  `debug_learn_spell` (отладка), `toggle_sound`, `volume_down`, `volume_up`, `toggle_shake`, `toggle_tempo`,
+  `toggle_debug_overlay` (отладка, T-023).
 - Клавиши назначать по **физическому коду** (physical keycode), чтобы WASD работали
   при русской раскладке на Mac.
 - Движение: стрелки и WASD, геймпад — левый стик (мёртвая зона 0.2). Диагональ не быстрее прямого движения.
@@ -111,6 +114,7 @@ docs/                  ← документы дизайна (главная к�
   | `volume_down`, `volume_up` | − и = (minus / equal; удержание повторяет) | громкость звука −3 / +3 дБ, от −40 до 0 дБ, по умолчанию −10 дБ; работает и на паузе (T-012) |
   | `toggle_shake` | F6 (на Mac — fn+F6) | тряска экрана вкл / выкл на сессию (сохраняется после «ещё раз», как режим кубика); надпись «Тряска экрана: вкл/выкл» 2 с. Если в системе включено «Уменьшить движение» (macOS: Универсальный доступ → Дисплей), тряски нет независимо от F6 — Godot 4.5+ `DisplayServer.accessibility_should_reduce_animation()` (T-015) |
   | `toggle_tempo` | F7 (на Mac — fn+F7) | темп игры по кругу «сейчас → быстрее → очень быстро → сейчас», сразу; плашка «Темп: …» 1,5 с (та же надпись, что у F2/F6); режим помнится до выхода из игры (переживает «ещё раз»), на экранах смерти и победы — строка «Темп: …» (T-020, §7d) |
+  | `toggle_debug_overlay` | F3 (на Mac — fn+F3) | отладка (T-023): внизу слева «FPS · врагов · время забега», вкл / выкл на сессию (`Hud.debug_overlay_on`, переживает «ещё раз»); подсказки в HUD нет |
   | `toggle_language` | L | только для отладки |
   | `debug_learn_spell` | F4 | отладка: выучить следующее авто-заклинание (fire_bolt → ray_of_frost → magic_missile), до появления уровней (T-004) |
 
@@ -277,6 +281,55 @@ docs/                  ← документы дизайна (главная к�
   (`SpellCaster.forget_manual`), новое учится без них; ячейки не меняются; HUD — `CastBar.refresh()`.
 - Тексты: `UI_SCROLL_NAME` («Свиток: %s»), `UI_SCROLL_BUTTON`, `UI_SCROLL_REPLACES` («заменит заклинание на кнопке
   %d: %s»), `UI_IDENTIFY_SCROLL_HALF / _FULL / _BOTH`, `UI_SCROLL_HINT`, `UI_SCROLL_RANDOM_HINT`.
+- T-023: улучшения кнопки («+1 кубик», `SpellCaster.UPGRADE_DICE`) при замене переходят к новому заклинанию
+  (`replace_spell`; у Кинжала — во взрыв, как карточки). Заклинание без урона (Скольжение, Туманный шаг, Паутина,
+  Удержание) их взять не может — кнопка хранит их (`ManualCaster.held_dice(button)`) до следующего заклинания с уроном
+  на ней. Свиток Цветного шара — 4 значка стихий, как на карточке 1 ур.: ← / → или мышь (`ScrollPanel.element()`,
+  общие `SpellChoicePanel.make_element_row / paint_element_icons / element_after`); бот берёт `--orb-element`.
+
+## 7g. Журнал забега и экран итогов (T-023, D-027, prototype.md §9)
+- `RunJournal` (game/systems/run_journal.gd) — один на забег, держит `Main.journal`. Файлы — в `user://`:
+  на Mac `~/Library/Application Support/Godot/app_userdata/Path to Twenty/`, на Linux
+  `~/.local/share/godot/app_userdata/Path to Twenty/` (`RunJournal.user_folder()`), в веб-версии — хранилище браузера.
+- Пишут только настоящая игра и бот: `Main.journal_enabled` = сцена — главная (родитель — корень дерева, не тест)
+  и (бот или не `--headless`); дымовой запуск и тесты не пишут. Тесты включают журнал сами в свою папку
+  (`main.journal.folder`, `main.journal_enabled = true`).
+- CSV: запятая, первая строка — заголовок (пишется, когда файла нет), поле с запятой, кавычкой или переводом строки —
+  в кавычках, кавычки удваиваются (`RunJournal.csv_field`). Списки внутри поля — через `; ` (`LIST_SEPARATOR`).
+- `runs.csv` — строка на забег, пишется один раз, когда сцена уходит из дерева (`Main.write_journal` в `_exit_tree`:
+  «ещё раз», закрыли окно, конец прогона бота). Колонки:
+  | Колонка | Что |
+  |---|---|
+  | date | местные дата и время начала забега `ГГГГ-ММ-ДД ЧЧ:ММ:СС` |
+  | duration_s | время забега по часам игры (как на экране), с |
+  | outcome | `death` / `victory` / `quit` (окно закрыли или прогон бота кончился до смерти и победы) |
+  | level, subclass | уровень героя, подкласс (`ruin`, `fate`, пусто) |
+  | key1, key2, key3 | заклинание кнопки (`chromatic_orb:fire` — со стихией); пусто — кнопка не открыта |
+  | tempo, dice_mode | режимы забега по порядку включения через `+` (`now+fast`, `up_only+both_ways`) |
+  | nat20_total, nat20_cast, nat20_dm_roll, nat20_chest | натуральные 20: всего, на касте, на Броске Мастера, на опознании сундука |
+  | ogre_killed_s, boss_killed_s | время первого убитого огра и победы над боссом, с; пусто — не было |
+  | hp_lost_total, hp_lost_top3 | потеряно здоровья всего и топ-3 источника `goblin_archer:12; zombie:8` (с `--immortal` — сколько потерял бы) |
+  | replay_after_s | секунд от экрана итогов до «ещё раз»; пусто — окно закрыли (или итогов не было) |
+  | overkill_total, overkill_by_source | перебор урона на добивающих ударах: сумма и все источники `fire_bolt:120; …` |
+  | min_fps | наименьший FPS забега после первых 2 с реального времени (`FPS_WARMUP_SECONDS`); у бота без окна — тысячи, смысла нет |
+  | seed, bot | зерно забега; 1 — прогон бота |
+- `choices.csv` — строка на каждый выбор, пишется сразу (закрытое окно её не теряет). Колонки: `run_date` (= date забега),
+  `time_s`, `level`, `kind` (`card` — карточка уровня, `subclass`, `spell` — заклинание кнопки, `scroll`), `offered`
+  (предложено по порядку карточек), `taken`, `bot`. Записи: карточка `fire_bolt:new`, `fireball:dice` (как в `BOT level`);
+  заклинание `ice_knife`, `chromatic_orb:cold`; свиток `3:lightning_bolt` (кнопка 1–3); подкласс `ruin`.
+- Урон по источникам (`DamageStats`) считается теперь в каждом забеге (экран итогов), перебор — `DamageStats.add_overkill`:
+  удар, после которого здоровья не осталось, минус снятое (`Enemy.damaged` → `Enemy.damage_dealt`).
+- Урон по герою по источникам: `Player.take_damage(amount, source)` — id врага (касание — `enemy_id`, стрела —
+  `EnemyArrow.source_id`, рывок огра, удар босса); без источника — `other` (`Player.UNKNOWN_SOURCE`);
+  `Player.hp_lost_by_source`.
+- Экран итогов — `ResultsBlock` над кнопкой «ещё раз» на обеих панелях (`Hud.show_game_over(с, summary)`,
+  `show_victory(с, ур., summary)`, сводка — `Main.run_summary()`): слева уровень (только на смерти — у победы своя
+  строка), подкласс, кнопки 1–3, натуральные 20 (касты · Бросок Мастера · сундук), режим кубика, кто ранил больше всех;
+  справа «Ваш урон» — 5 источников с долей. Строка темпа — прежняя (T-020). Простой вид чисел (D-030).
+- Имена источников — `ResultsBlock.source_name_key`: заклинание `SPELL_<ID>_NAME`, враг `ENEMY_<ID>_NAME`, иначе
+  `UI_SOURCE_<ID>` (burning, synergy, web_fire, item_wand, bone_totem, other).
+- Тексты: `UI_RESULTS_LEVEL / _SUBCLASS / _NONE / _BUTTON / _SPELL_ELEMENT / _NAT20 / _NAT20_PARTS / _HURT_BY /
+  _HURT_SOURCE / _DAMAGE / _DAMAGE_LINE`, `UI_SOURCE_*`, `UI_DEBUG_OVERLAY` («FPS %d · врагов %d · %s»).
 
 ## 8. Производительность толпы (этап 2)
 - До ~150 врагов — обычные узлы.
@@ -359,6 +412,13 @@ docs/                  ← документы дизайна (главная к�
     ```
     tools/bot_summary.py сворачивает `fortitude` в раздел «-- zombie fortitude --» (по зерну: смертельных ударов,
     встал, %, провалы, криты, средний урон; итог по всем зёрнам).
+  - T-023: журнал забега (§7g) пишется и в боте (колонка `bot` = 1). Строки журнала перед `BOT end`:
+    ```
+    BOT journal <полный путь runs.csv>                 — строка забега записана
+    BOT overkill total X <source>:<N> …                — перебор урона по источникам, больше — первым
+    ```
+    tools/bot_summary.py печатает раздел «-- overkill --» (средние по зёрнам) и путь журнала в конце.
+    `BOT scroll roll …` для шара — со стихией: `… -> chromatic_orb:fire`.
 - Урон по источникам (T-014, `game/systems/damage_stats.gd`): в конце забега бот печатает перед `BOT end`
   ```
   BOT damage <source> <total> (<доля>%)      — по одной строке на источник

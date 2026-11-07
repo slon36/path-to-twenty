@@ -27,6 +27,8 @@ signal leveled_up(level: int, rewards: Array[Dictionary])
 signal subclass_chosen(id: String)
 
 ## prototype.md §2: subclass on level 3, ability score improvement on 4, power jump on 5.
+## Source of a hit on the hero that named none (T-023).
+const UNKNOWN_SOURCE: String = "other"
 const SUBCLASS_LEVEL: int = 3
 const ASI_LEVEL: int = 4
 const POWER_LEVEL: int = 5
@@ -66,6 +68,9 @@ var immortal: bool = false
 ## Health the hero lost this run (T-019, bot «BOT hp lost»); with --immortal — what it would have
 ## lost (every hit counted at full, nothing applied).
 var hp_lost_total: int = 0
+## Health lost by source (T-023, run journal): enemy id of the attacker → HP (with --immortal — what the
+## hero would lose). A hit without a source counts as UNKNOWN_SOURCE.
+var hp_lost_by_source: Dictionary[String, int] = {}
 var level: int = 1
 ## Subclass id, "" until chosen on SUBCLASS_LEVEL (T-013: ruin or fate).
 var subclass: String = ""
@@ -132,9 +137,13 @@ static func compute_velocity(direction: Vector2, speed: float) -> Vector2:
 
 
 ## Lowers health by amount; at 0 emits died once. A dead or immortal hero takes no more damage.
-func take_damage(amount: int) -> void:
+## source — enemy id of the attacker (T-023: the run journal counts the health lost by source).
+func take_damage(amount: int, source: String = "") -> void:
 	if is_dead() or amount <= 0:
 		return
+	var lost: int = amount if immortal else mini(amount, health)
+	var key: String = source if not source.is_empty() else UNKNOWN_SOURCE
+	hp_lost_by_source[key] = hp_lost_by_source.get(key, 0) + lost
 	if immortal:
 		hp_lost_total += amount
 		return

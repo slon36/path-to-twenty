@@ -223,6 +223,9 @@ var orb_element: String = ORB_ELEMENTS[0]
 
 ## Buttons whose spell was chosen (T-018).
 var _chosen: Array[bool] = [false, false, false]
+## «+1 die» upgrades a button keeps while its spell cannot take them (T-023: a scroll put a spell without
+## damage there — Grease, Misty Step, Web, Hold Person); they go to the next damage spell on that button.
+var _held_dice: Array[int] = [0, 0, 0]
 
 ## Roll in progress: {"spell_id", "face", "mode", "left"}; empty when none.
 var _pending: Dictionary = {}
@@ -324,21 +327,34 @@ func choose_spell(button: int, id: String) -> bool:
 
 
 ## A spell scroll (T-022, D-040, SRD 5.2.1 Spell Scroll; prototype.md §4b) puts another option on an open
-## button: the spell there now is forgotten with its upgrades, the new one is learned; slots stay as they
-## are. Returns the old spell id, or "" for a closed button, an id that is not an option or the same spell.
+## button: the spell there now is forgotten, the new one is learned; slots stay as they are.
+## T-023 (prototype.md §4b): the button's «+1 die» upgrades go to the new spell (a late scroll must not
+## weaken the button); a spell without damage cannot take them — the button keeps them (held_dice) for the
+## next damage spell there. Returns the old spell id, or "" for a closed button, an id that is not an
+## option or the same spell.
 func replace_spell(button: int, id: String) -> String:
 	if button < 0 or button >= button_spells.size() or not is_unlocked(button) or not options(button).has(id):
 		return ""
 	var old: String = button_spells[button]
 	if old == id:
 		return ""
+	var carried: int = spell_caster.upgrade_level(old, SpellCaster.UPGRADE_DICE) + _held_dice[button]
 	spell_caster.forget_manual(old)
 	button_spells[button] = id
 	_chosen[button] = true
 	if spell_caster.base_damage(id) != null:
 		spell_caster.learn_manual(id)
+	var moved: int = 0
+	while moved < carried and spell_caster.upgrade(id, SpellCaster.UPGRADE_DICE):
+		moved += 1
+	_held_dice[button] = carried - moved
 	spell_chosen.emit(button, id)
 	return old
+
+
+## «+1 die» upgrades the button keeps for its next damage spell (T-023).
+func held_dice(button: int) -> int:
+	return _held_dice[button] if button >= 0 and button < _held_dice.size() else 0
 
 
 ## Hero level that opens a button (its slot circle).

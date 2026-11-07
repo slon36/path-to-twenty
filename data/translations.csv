@@ -152,3 +152,21 @@ UI_SCROLL_BUTTON,Button %d,Кнопка %d
 UI_SCROLL_REPLACES,Replaces the spell on button %d: %s,Заменит заклинание на кнопке %d: %s
 UI_SCROLL_HINT,Click a card or press 1 / 2,Нажмите на карточку или 1 / 2
 UI_SCROLL_RANDOM_HINT,The bright scroll is yours: click a card or press 1 / 2,Ваш — яркий свиток: нажмите на карточку или 1 / 2
+UI_RESULTS_LEVEL,Level %d,Уровень %d
+UI_RESULTS_SUBCLASS,Subclass: %s,Подкласс: %s
+UI_RESULTS_NONE,—,—
+UI_RESULTS_BUTTON,%d — %s,%d — %s
+UI_RESULTS_SPELL_ELEMENT,%s (%s),%s (%s)
+UI_RESULTS_NAT20,Natural 20s: %d,Натуральных 20: %d
+UI_RESULTS_NAT20_PARTS,casts %d · DM Roll %d · chest %d,касты %d · Бросок Мастера %d · сундук %d
+UI_RESULTS_HURT_BY,Hurt you most: %s,Больше всех ранил: %s
+UI_RESULTS_HURT_SOURCE,%s (%d HP),%s (%d здоровья)
+UI_RESULTS_DAMAGE,Your damage,Ваш урон
+UI_RESULTS_DAMAGE_LINE,%s — %d%%,%s — %d%%
+UI_SOURCE_BURNING,Burning,Горение
+UI_SOURCE_SYNERGY,Synergy,Связка
+UI_SOURCE_WEB_FIRE,Burning Web,Горящая паутина
+UI_SOURCE_ITEM_WAND,Wand of Lightning Bolts,Палочка молний
+UI_SOURCE_BONE_TOTEM,Bone Totem,Костяной тотем
+UI_SOURCE_OTHER,Other,Другое
+UI_DEBUG_OVERLAY,FPS %d · enemies %d · %s,FPS %d · врагов %d · %s

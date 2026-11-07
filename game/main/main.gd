@@ -84,6 +84,12 @@ extends Node2D
 ## Hold Person whenever a humanoid is in reach (Misty Step — never, as before). Log:
 ## «BOT web restrained N burned|expired at T s» when a web is gone, «BOT hold target ID result
 ## paralyzed|saved|immune at T s»; the burning web damage is the source web_fire.
+## T-023 (D-027, prototype.md §9): the run journal (RunJournal) — the results of the run on the game over and
+## victory panels (run_summary), a row per run in user://runs.csv (written once when the scene leaves the
+## tree: «play again», the window closed, the end of a bot run) and a row per choice in user://choices.csv.
+## The journal writes only for the real game and the bot (the scene is the tree's main scene, not a test;
+## a headless run without --bot — the smoke run — writes nothing). Damage by source is counted every run
+## now (the results screen), overkill too (runs.csv, «BOT overkill …»). F3 — FPS, enemies alive, run time.
 
 const LOCALES: PackedStringArray = ["en", "ru"]
 const DAMAGE_NUMBER_SCRIPT: GDScript = preload("res://game/spells/damage_number.gd")
@@ -197,6 +203,12 @@ var _cap_logged_at: float = -INF
 var damage_stats: DamageStats = DamageStats.new()
 ## Run time when this run started (after --start-at), s: the dps of damage_stats counts from here.
 var _started_at: float = 0.0
+## Run journal (T-023): results screen, runs.csv and choices.csv.
+var journal: RunJournal = null
+## The journal writes its files (the real game and the bot; tests turn it on with their own folder).
+var journal_enabled: bool = false
+## Real time the scene became ready (Time.get_ticks_msec): FPS warm-up of the journal.
+var _ready_msec: int = 0
 ## Slow motion of a natural 20 is running (T-011).
 var _slow_motion: bool = false
 ## Real-time timer of the slow motion in progress (a new natural 20 restarts it).
@@ -240,6 +252,10 @@ func _ready() -> void:
 	_player.immortal = immortal
 	run_seed = seed_from_args(args, new_run_seed())
 	Dice.set_seed(run_seed)
+	journal = RunJournal.new(run_seed, bot_mode)
+	journal_enabled = get_parent() == get_tree().root and (bot_mode or DisplayServer.get_name() != "headless")
+	_ready_msec = Time.get_ticks_msec()
+	journal.note_dice_mode(dice_mode_id(ManualCaster.dice_mode))
 	_player.global_position = Vector2.ZERO
 	_ground.set_run_seed(run_seed)
 	_ground.set_center(_player.global_position)
@@ -262,6 +278,7 @@ func _ready() -> void:
 	_player.manual_caster.effects = _effects
 	_player.manual_caster.set_gold_layer(_gold_effects)
 	_player.manual_caster.natural_20.connect(_on_natural_20)
+	_player.manual_caster.natural_20.connect(journal.add_nat20.bind(RunJournal.NAT20_CAST))
 	_player.manual_caster.exploded.connect(_on_exploded)
 	_player.manual_caster.roll_started.connect(_on_roll_started)
 	_player.manual_caster.thunderwave_released.connect(_on_thunderwave_released)
@@ -313,6 +330,11 @@ func _ready() -> void:
 func _process(_delta: float) -> void:
 	_ground.set_center(_player.global_position)
 	_hud.set_time(_spawner.run_time)
+	var fps: float = Engine.get_frames_per_second()
+	if not is_run_over():
+		journal.note_fps(fps, (Time.get_ticks_msec() - _ready_msec) / 1000.0)
+	if Hud.debug_overlay_on:
+		_hud.set_debug_stats(roundi(fps), _spawner.alive_count(), _spawner.run_time)
 
 
 func _physics_process(_delta: float) -> void:
@@ -334,6 +356,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"toggle_tempo"):
 		toggle_tempo()
+		get_viewport().set_input_as_handled()
+	elif event.is_action_pressed(&"toggle_debug_overlay"):
+		toggle_debug_overlay()
 		get_viewport().set_input_as_handled()
 	elif event.is_action_pressed(&"debug_learn_spell") and not get_tree().paused:
 		_player.spell_caster.learn_next_debug()
@@ -485,7 +510,21 @@ func toggle_language() -> void:
 func toggle_dice_mode() -> ManualCaster.DiceMode:
 	var mode: ManualCaster.DiceMode = _player.manual_caster.toggle_dice_mode()
 	_hud.show_dice_mode(mode)
+	journal.note_dice_mode(dice_mode_id(mode))
 	return mode
+
+
+## Cast die mode in the journal: up_only, both_ways (T-023).
+static func dice_mode_id(mode: ManualCaster.DiceMode) -> String:
+	return str(ManualCaster.DiceMode.keys()[mode]).to_lower()
+
+
+## F3 (T-023): the overlay with FPS, enemies alive and the run time on / off. Returns the new state.
+func toggle_debug_overlay() -> bool:
+	_hud.set_debug_overlay(not Hud.debug_overlay_on)
+	if Hud.debug_overlay_on:
+		_hud.set_debug_stats(roundi(Engine.get_frames_per_second()), _spawner.alive_count(), _spawner.run_time)
+	return Hud.debug_overlay_on
 
 
 ## F6: screen shake on / off, the notice shows for 2 s (T-015). Returns the new state.
@@ -510,6 +549,8 @@ func apply_tempo() -> void:
 	_spawner.set_tempo_multiplier(Tempo.spawn_multiplier(Tempo.current))
 	_player.apply_tempo(Tempo.current)
 	_hud.set_tempo(Tempo.current)
+	if journal != null:
+		journal.note_tempo(Tempo.current)
 
 
 ## A kill, a manual cast, a level or a DM Roll (T-020): the quiet since the last one ends.
@@ -703,6 +744,7 @@ func play_again() -> void:
 	if _restarting:
 		return
 	_restarting = true
+	journal.note_replay(Time.get_ticks_msec())
 	get_tree().reload_current_scene()
 
 
@@ -868,6 +910,7 @@ func _show_next_level() -> void:
 		if _cards.is_empty():
 			continue
 		get_tree().paused = true
+		journal.offer(RunJournal.KIND_CARD, next["level"], _spawner.run_time, card_ids(_cards))
 		_hud.level_up_panel.open(next["level"], _cards, next["rewards"], _player.spell_caster)
 		if bot_mode:
 			_log_bot_level(next["level"], next["rewards"])
@@ -885,12 +928,14 @@ func _open_subclass_choice(entry: Dictionary) -> void:
 	_subclass_entry = entry
 	_cards = []
 	get_tree().paused = true
+	journal.offer(RunJournal.KIND_SUBCLASS, entry["level"], _spawner.run_time, Player.SUBCLASSES)
 	_hud.subclass_panel.open(entry["level"], Player.SUBCLASSES)
 	if bot_mode:
 		_hud.subclass_panel.choose.call_deferred(Player.SUBCLASSES.find(bot_subclass))
 
 
 func _on_subclass_chosen(id: String) -> void:
+	journal.take(RunJournal.KIND_SUBCLASS, id, journal_enabled)
 	var reward: Dictionary = _player.choose_subclass(id)
 	var entry: Dictionary = _subclass_entry
 	_subclass_entry = {}
@@ -920,6 +965,7 @@ func _open_spell_choice(entry: Dictionary, button: int) -> void:
 	_spell_entry = entry
 	_cards = []
 	get_tree().paused = true
+	journal.offer(RunJournal.KIND_SPELL, entry["level"], _spawner.run_time, ManualCaster.options(button))
 	_hud.spell_choice_panel.open(entry["level"], button, ManualCaster.options(button))
 	if bot_mode:
 		var index: int = maxi(ManualCaster.options(button).find(bot_spells.get(button, "")), 0)
@@ -931,6 +977,7 @@ func _on_spell_chosen(button: int, id: String) -> void:
 	if id == "chromatic_orb":
 		_player.manual_caster.set_orb_element(_hud.spell_choice_panel.element())
 	_player.manual_caster.choose_spell(button, id)
+	journal.take(RunJournal.KIND_SPELL, spell_text(id), journal_enabled)
 	var entry: Dictionary = _spell_entry
 	_spell_entry = {}
 	if bot_mode:
@@ -943,6 +990,24 @@ func _on_spell_chosen(button: int, id: String) -> void:
 	})
 	_pending_levels.push_front(entry)
 	_show_next_level()
+
+
+## Cards as journal texts: «fire_bolt:new», «fireball:dice» (T-023, as in «BOT level …»).
+static func card_ids(cards: Array[Dictionary]) -> PackedStringArray:
+	var ids: PackedStringArray = []
+	for card: Dictionary in cards:
+		ids.append("%s:%s" % [card["spell_id"], card.get("upgrade", "new")])
+	return ids
+
+
+## A spell as a journal text: «chromatic_orb:fire» with the element of the orb, else the id (T-023).
+func spell_text(id: String) -> String:
+	return "%s:%s" % [id, _player.manual_caster.orb_element] if id == SpellChoicePanel.ORB_ID else id
+
+
+## A scroll as a journal text: «2:web» — the button 1–3 and the spell (T-023).
+func scroll_text(button: int, id: String) -> String:
+	return "%d:%s" % [button + 1, spell_text(id)]
 
 
 func _log_bot_level(level: int, rewards: Array[Dictionary]) -> void:
@@ -969,6 +1034,7 @@ func _on_player_leveled_up(level: int, rewards: Array[Dictionary]) -> void:
 func _on_card_chosen(index: int) -> void:
 	if index >= 0 and index < _cards.size():
 		LevelUpChoices.apply(_cards[index], _player.spell_caster)
+		journal.take(RunJournal.KIND_CARD, card_ids([_cards[index]])[0], journal_enabled)
 	if _victory:
 		return  # the won run stays paused
 	_show_next_level()
@@ -977,6 +1043,8 @@ func _on_card_chosen(index: int) -> void:
 func _on_dm_rolled(face: int, event_id: String) -> void:
 	play_sound(&"dm_roll")
 	mark_tempo_event()
+	if Dice.is_nat20(face):
+		journal.add_nat20(RunJournal.NAT20_DM_ROLL)
 	if bot_mode:
 		print("BOT dm roll %d %s at %.1f s" % [face, event_id, _spawner.run_time])
 	_player.items.regain_on_dm_roll()
@@ -1057,6 +1125,12 @@ func _open_scroll_chest(dc: int) -> void:
 		_show_next_level()
 		return
 	_scroll_face = Dice.d20()
+	if Dice.is_nat20(_scroll_face):
+		journal.add_nat20(RunJournal.NAT20_CHEST)
+	var offered: PackedStringArray = []
+	for scroll: Dictionary in scrolls:
+		offered.append("%d:%s" % [int(scroll["button"]) + 1, scroll["id"]])
+	journal.offer(RunJournal.KIND_SCROLL, _player.level, _spawner.run_time, offered)
 	var modifier: int = _player.intelligence_modifier()
 	_chest_result = ItemChest.identify(_scroll_face, modifier, dc)
 	var half_index: int = Dice.roll(1, scrolls.size()) - 1 if _chest_result == ItemChest.Identify.HALF else -1
@@ -1067,18 +1141,23 @@ func _open_scroll_chest(dc: int) -> void:
 		_bot_choose_scroll.call_deferred()
 
 
-## Bot: skips the spin and takes the first scroll (on 1–5 — the random one).
+## Bot: skips the spin and takes the first scroll (on 1–5 — the random one); the orb element of --orb-element.
 func _bot_choose_scroll() -> void:
 	_hud.scroll_panel.show_choice()
+	_hud.scroll_panel.set_element(bot_orb_element)
 	_hud.scroll_panel.choose(0)
 
 
 ## The scroll replaces the spell on its button (slots stay); on a natural 20 all slots refill and the
 ## golden world starts when the game goes on.
 func _on_scroll_chosen(button: int, id: String) -> void:
+	if id == SpellChoicePanel.ORB_ID:
+		_player.manual_caster.set_orb_element(_hud.scroll_panel.element())  # T-023: ← / → on the scroll card
 	var old: String = _player.manual_caster.replace_spell(button, id)
+	journal.take(RunJournal.KIND_SCROLL, scroll_text(button, id), journal_enabled)
 	if bot_mode:
-		print("BOT scroll roll %d key %d %s -> %s at %.1f s" % [_scroll_face, button + 1, old, id, _spawner.run_time])
+		print("BOT scroll roll %d key %d %s -> %s at %.1f s" % [_scroll_face, button + 1, old, spell_text(id),
+			_spawner.run_time])
 	var gold: bool = _chest_result == ItemChest.Identify.BOTH
 	if gold:
 		_player.spell_slots.refill_all()
@@ -1118,8 +1197,7 @@ func _on_enemy_spawned(enemy: Enemy) -> void:
 	enemy.died.connect(_on_enemy_died)
 	if enemy.has_fortitude():
 		enemy.fortitude_checked.connect(_on_fortitude_checked)
-	if bot_mode:
-		damage_stats.watch(enemy)
+	damage_stats.watch(enemy)  # T-023: every run (the results screen), not only the bot
 	if enemy.role == "elite":
 		play_sound(&"ogre_spawn")
 		_hud.show_elite_incoming()
@@ -1145,6 +1223,7 @@ func _on_enemy_died(enemy: Enemy) -> void:
 		tempo_kills += 1
 		mark_tempo_event()
 	if enemy is Ogre:
+		journal.note_ogre_killed(_spawner.run_time)
 		drop_chest(enemy.global_position)
 	spawn_death_burst(enemy.global_position, enemy.burst_color(), enemy.radius)
 	spawn_enemy_sink(enemy)
@@ -1188,6 +1267,7 @@ func win() -> void:
 	if is_run_over():
 		return
 	_victory = true
+	journal.note_boss_killed(_spawner.run_time)
 	_spawner.stop()
 	_player.spell_caster.active = false
 	_player.manual_caster.active = false
@@ -1196,7 +1276,8 @@ func win() -> void:
 	_chests_waiting.clear()
 	get_tree().paused = true
 	play_sound(&"victory")
-	_hud.show_victory(_spawner.run_time, _player.level)
+	_hud.show_victory(_spawner.run_time, _player.level, run_summary())
+	journal.note_results_shown(Time.get_ticks_msec())
 	if bot_mode:
 		var windows: int = _boss.windows_opened if is_instance_valid(_boss) else 0
 		print("BOT victory at %.1f s after %.1f s level %d windows %d" % [
@@ -1211,12 +1292,49 @@ func _on_player_died() -> void:
 	_player.manual_caster.active = false
 	_player.items.active = false
 	play_sound(&"hero_death")
-	_hud.show_game_over(_spawner.run_time)
+	_hud.show_game_over(_spawner.run_time, run_summary())
+	journal.note_results_shown(Time.get_ticks_msec())
 	if bot_mode:
 		print("BOT died at %.1f s level %d" % [_spawner.run_time, _player.level])
 
 
+## What the run was (T-023): the results screen and the row of runs.csv. outcome — death, victory or quit
+## (still going); buttons — {"id", "element", "unlocked"} for 1–3; damage_top — [source, share %] of the
+## RunJournal.DAMAGE_TOP biggest sources; hurt_by — [attacker id, HP] of the one who hurt the hero most.
+func run_summary() -> Dictionary:
+	var caster: ManualCaster = _player.manual_caster
+	var buttons: Array = []
+	for button: int in ManualCaster.BUTTON_OPTIONS.size():
+		var id: String = caster.spell_of(button)
+		buttons.append({"id": id, "element": caster.orb_element if id == SpellChoicePanel.ORB_ID else "",
+			"unlocked": caster.is_unlocked(button)})
+	var top: Array = []
+	for pair: Array in damage_stats.ranked():
+		if top.size() >= RunJournal.DAMAGE_TOP:
+			break
+		top.append([pair[0], damage_stats.share(pair[0])])
+	var hurt: Array = RunJournal.ranked(_player.hp_lost_by_source)
+	var outcome: String = RunJournal.OUTCOME_VICTORY if _victory else (RunJournal.OUTCOME_DEATH if _game_over
+		else RunJournal.OUTCOME_QUIT)
+	return {
+		"outcome": outcome, "seconds": _spawner.run_time, "level": _player.level, "subclass": _player.subclass,
+		"buttons": buttons, "nat20": journal.nat20.duplicate(), "damage_top": top,
+		"dice_mode": ManualCaster.dice_mode, "hurt_by": hurt[0] if not hurt.is_empty() else [],
+	}
+
+
+## Writes the run row of runs.csv once (T-023). Returns true when written now.
+func write_journal() -> bool:
+	if not journal_enabled or journal.is_written():
+		return false
+	var written: bool = journal.write_run(run_summary(), damage_stats, _player.hp_lost_by_source)
+	if bot_mode and written:
+		print("BOT journal %s" % ProjectSettings.globalize_path(journal.runs_path()))
+	return written
+
+
 func _exit_tree() -> void:
+	write_journal()
 	Engine.time_scale = 1.0
 	if get_tree().paused:
 		get_tree().paused = false
@@ -1232,6 +1350,7 @@ func _exit_tree() -> void:
 		for line: String in damage_stats.log_lines(_spawner.run_time - _started_at):
 			print(line)
 		print("BOT hp lost total %d" % _player.hp_lost_total)
+		print(damage_stats.overkill_log_line())
 		print(tempo_log_line())
 		print("BOT end at %.1f s level %d xp collected %d dropped %d alive %s" % [
 			_spawner.run_time, _player.level, _player.experience.total, _xp_dropped,
