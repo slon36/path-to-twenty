@@ -323,6 +323,24 @@ func choose_spell(button: int, id: String) -> bool:
 	return true
 
 
+## A spell scroll (T-022, D-040, SRD 5.2.1 Spell Scroll; prototype.md §4b) puts another option on an open
+## button: the spell there now is forgotten with its upgrades, the new one is learned; slots stay as they
+## are. Returns the old spell id, or "" for a closed button, an id that is not an option or the same spell.
+func replace_spell(button: int, id: String) -> String:
+	if button < 0 or button >= button_spells.size() or not is_unlocked(button) or not options(button).has(id):
+		return ""
+	var old: String = button_spells[button]
+	if old == id:
+		return ""
+	spell_caster.forget_manual(old)
+	button_spells[button] = id
+	_chosen[button] = true
+	if spell_caster.base_damage(id) != null:
+		spell_caster.learn_manual(id)
+	spell_chosen.emit(button, id)
+	return old
+
+
 ## Hero level that opens a button (its slot circle).
 func unlock_level(button: int) -> int:
 	return slots.unlock_level(circle_of(button))
