@@ -323,7 +323,8 @@ func test_chest_and_key_4_are_off() -> void:
 	var main: Node2D = _main()
 	var hud: Hud = main.get_node("Hud") as Hud
 	hud.spell_choice_panel.choose(0)
-	assert_object(main.drop_chest(Vector2.ZERO)).is_null()
+	# T-022 (D-040): the ogre chest is back with spell scrolls; items and key 4 stay off.
+	assert_object(main.drop_chest(Vector2.ZERO)).is_not_null()
 	var player: Player = main.get_node("Player") as Player
 	var failed: Array[int] = []
 	player.items.use_failed.connect(func(reason: HeroItems.Result) -> void: failed.append(reason))
