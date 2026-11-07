@@ -142,8 +142,7 @@ func set_element(element_id: String) -> bool:
 
 ## ← / →: the previous / next element, round.
 func step_element(step: int) -> void:
-	var elements: PackedStringArray = ManualCaster.ORB_ELEMENTS
-	set_element(elements[posmod(elements.find(_element) + step, elements.size())])
+	set_element(element_after(_element, step))
 
 
 ## Element icons shown now (T-019 tests): their element ids in order; empty without the orb card.
@@ -221,30 +220,41 @@ func _make_card(index: int) -> Button:
 
 ## The 4 element icons of the Chromatic Orb card (T-019): a click picks one (the card is not chosen).
 func _make_elements() -> HBoxContainer:
+	return make_element_row(element_icon_size, element_font_size, set_element, _element_buttons)
+
+
+## The picked element icon is bright and framed, the others dim.
+func _refresh_elements() -> void:
+	paint_element_icons(_element_buttons, _element)
+
+
+## A row of the 4 Chromatic Orb element icons (T-019; T-023: also on the scroll card). on_pick gets the
+## element id of a clicked icon; the icons are appended to icons.
+static func make_element_row(icon_size: Vector2, font_size: int, on_pick: Callable, icons: Array[Button]) -> HBoxContainer:
 	var row: HBoxContainer = HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 10)
 	for element_id: String in ManualCaster.ORB_ELEMENTS:
 		var icon: Button = Button.new()
-		icon.custom_minimum_size = element_icon_size
+		icon.custom_minimum_size = icon_size
 		icon.focus_mode = Control.FOCUS_NONE
 		icon.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-		icon.text = tr("ELEMENT_%s_NAME" % element_id.to_upper())
-		icon.add_theme_font_size_override("font_size", element_font_size)
+		icon.text = TranslationServer.translate("ELEMENT_%s_NAME" % element_id.to_upper())
+		icon.add_theme_font_size_override("font_size", font_size)
 		icon.add_theme_color_override("font_color", TYPE_COLORS.get(element_id, Color.WHITE))
 		icon.set_meta(&"element", element_id)
-		icon.pressed.connect(set_element.bind(element_id))
+		icon.pressed.connect(on_pick.bind(element_id))
 		row.add_child(icon)
-		_element_buttons.append(icon)
+		icons.append(icon)
 	return row
 
 
 ## The picked element icon is bright and framed, the others dim.
-func _refresh_elements() -> void:
-	for icon: Button in _element_buttons:
+static func paint_element_icons(icons: Array[Button], picked_id: String) -> void:
+	for icon: Button in icons:
 		if not is_instance_valid(icon):
 			continue
-		var picked: bool = str(icon.get_meta(&"element")) == _element
+		var picked: bool = str(icon.get_meta(&"element")) == picked_id
 		icon.modulate.a = 1.0 if picked else 0.45
 		var box: StyleBoxFlat = StyleBoxFlat.new()
 		box.bg_color = Color(0.1, 0.1, 0.12, 0.9)
@@ -253,6 +263,12 @@ func _refresh_elements() -> void:
 		box.set_corner_radius_all(6)
 		for state: String in ["normal", "hover", "pressed"]:
 			icon.add_theme_stylebox_override(state, box)
+
+
+## Element after a step of ← (−1) / → (+1) from `from`, round (T-019).
+static func element_after(from: String, step: int) -> String:
+	var elements: PackedStringArray = ManualCaster.ORB_ELEMENTS
+	return elements[posmod(elements.find(from) + step, elements.size())]
 
 
 func _label(font_size: int, color: Color, text: String = "") -> Label:
