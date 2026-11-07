@@ -17,6 +17,9 @@ tempo, caps, modes = {"kills": [], "casts": [], "quiet": []}, [], set()
 # T-021: "BOT web restrained N burned|expired at T s" and "BOT hold target ID result R at T s" (many per run)
 # -> one line per seed under "-- button 2 --": webs, burned, restrained; holds by result.
 button2 = []
+# T-022: "BOT fortitude saved|failed|skipped crit dmg D at T s" (many per run) -> lethal hits on zombies,
+# how many rose (saved), share and mean damage, per seed and in total ("-- zombie fortitude --").
+fortitude, fort_total = [], {"saved": 0, "failed": 0, "skipped crit": 0, "dmg": []}
 for s in seeds:
     try:
         text = open(os.path.join(reports, f"bot_{label}_seed{s}.log"), encoding="utf-8").read()
@@ -27,7 +30,7 @@ for s in seeds:
         levels.setdefault(int(lvl), {"t": [], "target": int(target)})["t"].append(float(t))
     ends += [f"seed {s}: " + l[4:] for l in re.findall(r"^BOT end.*$", text, re.M)]
     other += [f"seed {s}: " + l[4:] for l in re.findall(
-        r"^BOT (?!level|start|end|dm roll|damage |item wand bolt |item regain |hp lost |orb leap |tempo kills |cap hit |web restrained |hold target ).*$",
+        r"^BOT (?!level|start|end|dm roll|damage |item wand bolt |item regain |hp lost |orb leap |tempo kills |cap hit |web restrained |hold target |fortitude ).*$",
         text, re.M)]
     modes.update(re.findall(r"^BOT start .*tempo=(\w+)", text, re.M))
     for k, c, q in re.findall(r"^BOT tempo kills per min ([\d.]+) casts per min ([\d.]+) longest quiet ([\d.]+) s", text, re.M):
@@ -48,6 +51,14 @@ for s in seeds:
         button2.append(f"seed {s}: webs {len(webs)} (burned {sum(1 for _, e in webs if e == 'burned')}), "
                        f"restrained {sum(held)} (mean {statistics.mean(held) if held else 0:.1f}) | holds {len(holds)}: "
                        + ", ".join(f"{r} {n}" for r, n in results.items()))
+    fort = re.findall(r"^BOT fortitude (saved|failed|skipped crit) dmg (\d+) at", text, re.M)
+    if fort:
+        n = {r: sum(1 for x, _ in fort if x == r) for r in ("saved", "failed", "skipped crit")}
+        dmg = [int(d) for _, d in fort]
+        for r in n: fort_total[r] += n[r]
+        fort_total["dmg"] += dmg
+        fortitude.append(f"seed {s}: lethal {len(fort)} | rose {n['saved']} ({100 * n['saved'] / len(fort):.0f}%) | "
+                         f"failed {n['failed']} | crit (no save) {n['skipped crit']} | mean dmg {statistics.mean(dmg):.1f}")
     hp_lost += [int(x) for x in re.findall(r"^BOT hp lost total (\d+)", text, re.M)]
     leaps.append(len(re.findall(r"^BOT orb leap ", text, re.M)))
     for total, dps in re.findall(r"^BOT damage total (\d+) dps ([\d.]+)", text, re.M):
@@ -72,6 +83,13 @@ if damage:
         if key in damage: print(f"{key:15} | {statistics.mean(damage[key]):9.1f}")
 if items: print("-- items --"); print("\n".join(items))
 if button2: print("-- button 2 --"); print("\n".join(button2))
+if fortitude:
+    lethal = len(fort_total["dmg"])
+    print("-- zombie fortitude --"); print("\n".join(fortitude))
+    print(f"total: lethal {lethal} | rose {fort_total['saved']} ({100 * fort_total['saved'] / lethal:.0f}%) | "
+          f"failed {fort_total['failed']} | crit (no save) {fort_total['skipped crit']} | "
+          f"rolled saves risen {100 * fort_total['saved'] / max(fort_total['saved'] + fort_total['failed'], 1):.0f}% | "
+          f"mean dmg {statistics.mean(fort_total['dmg']):.1f}")
 if hp_lost: print(f"hp lost (mean over {len(hp_lost)} seeds) | {statistics.mean(hp_lost):.1f} | min-max {min(hp_lost)}-{max(hp_lost)}")
 if any(leaps): print(f"orb leaps per seed | {' '.join(map(str, leaps))} | mean {statistics.mean(leaps):.1f}")
 if tempo["kills"]:

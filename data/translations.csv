@@ -143,3 +143,12 @@ SPELL_HOLD_PERSON_ROLE,"Freeze a goblin: Shocking Grasp crits it","Замри, �
 UI_STATUS_IMMUNE,immune,иммунитет
 UI_STATUS_RESTRAINED,restrained,опутан
 UI_STATUS_PARALYZED,paralyzed,парализован
+UI_STATUS_RISES,rises,встаёт
+UI_IDENTIFY_SCROLL_HALF,Barely identified: a random scroll,Опознано с трудом: свиток наугад
+UI_IDENTIFY_SCROLL_FULL,Identified: choose a scroll,Опознано: выберите свиток
+UI_IDENTIFY_SCROLL_BOTH,"Natural 20: choose a scroll, all slots restored!","Натуральная 20: выберите свиток, все ячейки восстановлены!"
+UI_SCROLL_NAME,Scroll: %s,Свиток: %s
+UI_SCROLL_BUTTON,Button %d,Кнопка %d
+UI_SCROLL_REPLACES,Replaces the spell on button %d: %s,Заменит заклинание на кнопке %d: %s
+UI_SCROLL_HINT,Click a card or press 1 / 2,Нажмите на карточку или 1 / 2
+UI_SCROLL_RANDOM_HINT,The bright scroll is yours: click a card or press 1 / 2,Ваш — яркий свиток: нажмите на карточку или 1 / 2

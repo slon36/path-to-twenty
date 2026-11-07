@@ -222,7 +222,12 @@ func _rebuild() -> void:
 		return
 	for i: int in _ids.size():
 		_row.add_child(_make_card(i))
-	_hint.text = tr("UI_ITEM_BOTH_HINT" if gold else "UI_ITEM_HINT")
+	_hint.text = hint_text()
+
+
+## Hint under the cards (T-022: the scroll screen has its own).
+func hint_text() -> String:
+	return tr("UI_ITEM_BOTH_HINT" if result == ItemChest.Identify.BOTH else "UI_ITEM_HINT")
 
 
 func _make_card(index: int) -> Button:

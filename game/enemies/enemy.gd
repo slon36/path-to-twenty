@@ -25,6 +25,10 @@ extends CharacterBody2D
 ## grey threads over the body. Paralyzed (Hold Person): speed 0, no attacks, STR and DEX saves fail;
 ## a repeat WIS save every resave_every s ends it; pale violet look. Saves go through save_against().
 ## A fire hit (source type fire, or damage_type "fire") calls FIRE_GROUP (webs) with its circle.
+## T-022 (D-040, SRD 5.2.1 Zombie — Undead Fortitude, prototype.md §4b): a hit that brings a zombie to 0 HP
+## makes it roll a CON save (save_bonus, +3) against DC 5 + the damage of that hit; success — it stays at
+## 1 HP (green flash; the main scene shows «rises»). Not against a crit (natural 20, Fate 16–20, a hit on
+## a Paralyzed enemy) or Radiant damage. Every lethal hit rolls again (as in the SRD).
 
 signal died(enemy: Enemy)
 ## style tells the damage number how to look (HitStyle.SYNERGY — orange, T-007).
@@ -33,6 +37,9 @@ signal damaged(enemy: Enemy, amount: int, is_crit: bool, style: HitStyle)
 signal damage_dealt(enemy: Enemy, amount: int, source: String)
 ## Paralyzed ended (T-021): saved — a repeat save ended it; false — its time ran out.
 signal paralysis_ended(enemy: Enemy, saved: bool)
+## Undead Fortitude (T-022) on a lethal hit of amount: rolled — a CON save was made (saved — stays at 1 HP);
+## false — the hit was a crit or Radiant, no save (it dies).
+signal fortitude_checked(enemy: Enemy, amount: int, rolled: bool, saved: bool)
 
 ## NORMAL — a usual hit; SYNERGY — extra damage of a spell synergy (D-031), shown separately;
 ## BLOCKED — the hit was taken by a shield (boss with standing totems, T-010): amount 0.
@@ -53,6 +60,13 @@ const FIRE_SOURCES: PackedStringArray = ["burning", "synergy", "web_fire"]
 const HUMANOID: String = "humanoid"
 ## Abilities that fail automatically while Paralyzed (SRD 5.2.1).
 const PARALYZED_FAILS: PackedStringArray = ["STR", "DEX"]
+## Enemies with Undead Fortitude (T-022, SRD 5.2.1 Zombie; the boss is our own, without it).
+const FORTITUDE_ENEMIES: PackedStringArray = ["zombie"]
+## Undead Fortitude: DC = FORTITUDE_DC_BASE + the damage of the hit, CON save (SRD 5.2.1 Zombie).
+const FORTITUDE_DC_BASE: int = 5
+const FORTITUDE_ABILITY: String = "CON"
+## Damage type that Undead Fortitude does not stop (SRD 5.2.1).
+const RADIANT: String = "radiant"
 
 ## Contact damage interval, s (prototype.md §6: «контактный урон — раз в 1 с»).
 const CONTACT_INTERVAL: float = 1.0
@@ -107,6 +121,9 @@ const OVAL_WIDTH: float = 0.75
 ## Paralyzed look (T-021, looks only): the body pales and gets a pale violet outline.
 @export var paralyzed_fill_color: Color = Color(0.8, 0.78, 0.9)
 @export var paralyzed_outline_color: Color = Color(0.85, 0.7, 1.0)
+## Undead Fortitude look (T-022, looks only): a green flash of the body when the zombie rises.
+@export var rise_flash_seconds: float = 0.35
+@export var rise_flash_color: Color = Color(0.35, 1.0, 0.4)
 
 var enemy_id: String = ""
 ## Column role: swarm, fast, ranged, tank, elite, boss.
@@ -146,6 +163,8 @@ var _burn_left: float = 0.0
 var _burn_tick_left: float = 0.0
 ## Seconds left of the white hit flash (T-011).
 var _hit_flash_left: float = 0.0
+## Seconds left of the green Undead Fortitude flash (T-022).
+var _rise_flash_left: float = 0.0
 ## Seconds left of Shocked (T-012).
 var _shock_left: float = 0.0
 ## Prone (T-019, Grease): seconds left and the speed factor meanwhile (0.5 — crawls).
@@ -235,6 +254,8 @@ func outline_colors() -> Array[Color]:
 
 ## Body colour now: white during the hit flash, blue while Slowed, else the role colour.
 func current_fill() -> Color:
+	if is_rise_flashing():
+		return rise_flash_color
 	if is_hit_flashing():
 		return hit_flash_color
 	if is_paralyzed():
@@ -259,11 +280,19 @@ func start_hit_flash() -> void:
 
 
 func tick_hit_flash(delta: float) -> void:
+	if _rise_flash_left > 0.0:
+		_rise_flash_left = maxf(_rise_flash_left - delta, 0.0)
+		if _rise_flash_left == 0.0:
+			queue_redraw()
 	if _hit_flash_left <= 0.0:
 		return
 	_hit_flash_left = maxf(_hit_flash_left - delta, 0.0)
 	if _hit_flash_left == 0.0:
 		queue_redraw()
+
+
+func is_rise_flashing() -> bool:
+	return _rise_flash_left > 0.0
 
 
 ## Angle the enemy faces, radians: the moving direction, or towards the hero when standing.
@@ -376,9 +405,16 @@ func take_damage(amount: int, is_crit: bool = false, style: HitStyle = HitStyle.
 		damage_type: String = "") -> void:
 	if is_dead() or amount <= 0:
 		return
-	var dealt: float = minf(float(amount), health)
-	health = maxf(health - amount, 0.0)
+	var floor_health: float = 0.0
+	if float(amount) >= health and has_fortitude():
+		var throw: Dictionary = fortitude_save(amount, is_crit, source, damage_type)
+		if throw["saved"]:
+			floor_health = 1.0
+	var dealt: float = minf(float(amount), health - floor_health)
+	health = maxf(health - amount, floor_health)
 	start_hit_flash()
+	if floor_health > 0.0:
+		_rise_flash_left = rise_flash_seconds
 	damaged.emit(self, amount, is_crit, style)
 	damage_dealt.emit(self, roundi(dealt), source)
 	if is_inside_tree() and is_fire(source, damage_type):
@@ -394,14 +430,47 @@ func is_dead() -> bool:
 	return health <= 0.0
 
 
+## True for enemies with Undead Fortitude (T-022: the zombie).
+func has_fortitude() -> bool:
+	return FORTITUDE_ENEMIES.has(enemy_id)
+
+
+## Undead Fortitude DC for a hit (SRD 5.2.1 Zombie: 5 + the damage taken).
+static func fortitude_dc(amount: int) -> int:
+	return FORTITUDE_DC_BASE + amount
+
+
+## Undead Fortitude does not work against a crit or Radiant damage (SRD 5.2.1).
+static func fortitude_applies(is_crit: bool, source: String, damage_type: String = "") -> bool:
+	return not is_crit and damage_type_of(source, damage_type) != RADIANT
+
+
+## Undead Fortitude on a lethal hit (T-022): a CON save against 5 + amount unless the hit is a crit or
+## Radiant. Emits fortitude_checked. Returns {"rolled", "saved", "save", "dc"}.
+func fortitude_save(amount: int, is_crit: bool, source: String = "", damage_type: String = "") -> Dictionary:
+	var dc: int = fortitude_dc(amount)
+	if not fortitude_applies(is_crit, source, damage_type):
+		fortitude_checked.emit(self, amount, false, false)
+		return {"rolled": false, "saved": false, "save": 0, "dc": dc}
+	var throw: Dictionary = save_against(FORTITUDE_ABILITY, dc)
+	fortitude_checked.emit(self, amount, true, throw["saved"])
+	return {"rolled": true, "saved": throw["saved"], "save": throw["save"], "dc": dc}
+
+
+## Damage type of a hit (T-022): damage_type when given, else the damage_type column of the source spell
+## (Burning, synergy and the burning web — fire).
+static func damage_type_of(source: String, damage_type: String = "") -> String:
+	if not damage_type.is_empty():
+		return damage_type
+	if FIRE_SOURCES.has(source):
+		return "fire"
+	return str(Data.spells.get(source, {}).get("damage_type", ""))
+
+
 ## True when a hit is fire (T-021): damage_type when given, else Burning / synergy / web fire or the
 ## damage_type of the source spell row.
 static func is_fire(source: String, damage_type: String = "") -> bool:
-	if not damage_type.is_empty():
-		return damage_type == "fire"
-	if FIRE_SOURCES.has(source):
-		return true
-	return str(Data.spells.get(source, {}).get("damage_type", "")) == "fire"
+	return damage_type_of(source, damage_type) == "fire"
 
 
 func is_humanoid() -> bool:

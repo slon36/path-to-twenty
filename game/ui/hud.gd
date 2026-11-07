@@ -15,6 +15,7 @@ extends CanvasLayer
 ## «Lv. N» (SubclassBadge).
 ## T-015: F6 «Screen shake: on / off» uses the same notice label as the dice mode (the last
 ## setting changed is shown); the hints list F6.
+## T-022: the ogre chest with spell scrolls (ScrollPanel, an ItemPanel with scroll cards), made in code.
 ## T-016: the ogre chest screen (ItemPanel: identification d20, then the item choice), made in code
 ## above the subclass screen; the item column of the CastBar (ItemBar).
 ## T-018: the spell choice when a button opens (SpellChoicePanel, D-040), made in code above the
@@ -63,6 +64,8 @@ var _victory_level: int = 1
 var item_panel: ItemPanel = null
 ## Spell choice of a button (T-018).
 var spell_choice_panel: SpellChoicePanel = null
+## Ogre chest with spell scrolls (T-022).
+var scroll_panel: ScrollPanel = null
 
 @onready var _title_label: Label = %TitleLabel
 @onready var _hint_label: Label = %HintLabel
@@ -103,6 +106,10 @@ func _ready() -> void:
 	spell_choice_panel.name = "SpellChoicePanel"
 	add_child(spell_choice_panel)
 	move_child(spell_choice_panel, subclass_panel.get_index() + 1)
+	scroll_panel = ScrollPanel.new()
+	scroll_panel.name = "ScrollPanel"
+	add_child(scroll_panel)
+	move_child(scroll_panel, subclass_panel.get_index() + 1)
 	_game_over_tempo_label = _result_line(_survived_label, "GameOverTempoLabel")
 	_victory_tempo_label = _result_line(_hero_level_label, "VictoryTempoLabel")
 	_game_over.visible = false

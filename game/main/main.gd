@@ -54,6 +54,13 @@ extends Node2D
 ## `--item=wand|power` picks the item (default wand), presses 4 when bot_bolt_min_hits enemies are
 ## on the line. Log: «BOT chest roll …», «BOT item …»; the wand damage is the source item_wand.
 ## T-018 (D-040, prototype.md §4b): items are off (items.csv status off: no chest, no key 4).
+## T-022 (D-040, prototype.md §4b): the ogre chest is back with spell scrolls (SpellScroll, Hud.scroll_panel):
+## the same identification; two scrolls the hero does not have (open buttons only); 1–5 — a random one of
+## the two, 6–19 — the choice, 20 — the choice, all slots refilled and the golden world. The scroll replaces
+## the spell on its button (ManualCaster.replace_spell). Bot: takes the first scroll; log «BOT scroll roll N
+## key K old -> new at T s». Zombies: Undead Fortitude (Enemy.fortitude_checked) — «rises» over a zombie
+## that stays at 1 HP; log «BOT fortitude saved|failed dmg D at T s» and «BOT fortitude skipped crit dmg D»
+## (a crit or Radiant lethal hit: no save).
 ## The spell of a button is chosen when it opens (Hud.spell_choice_panel, the game paused): button 1
 ## at the start of the run (Thunderwave / Burning Hands), button 3 on level 5 (Fireball / Lightning
 ## Bolt) — after the subclass, before the cards of the level. Bot: `--key1=thunderwave|burning_hands`,
@@ -166,6 +173,8 @@ var _spell_entry: Dictionary = {}
 var _chest_result: ItemChest.Identify = ItemChest.Identify.FULL
 ## Chests touched while another choice was on screen: their DCs, opened after it (T-016).
 var _chests_waiting: Array[int] = []
+## Face of the scroll chest identification now (T-022, bot log).
+var _scroll_face: int = 0
 ## The level waiting for the subclass choice before its cards; empty when none.
 var _subclass_entry: Dictionary = {}
 ## Run time the elite came, s, per enemy (bot log).
@@ -280,6 +289,7 @@ func _ready() -> void:
 	items.charges_regained.connect(_on_charges_regained)
 	_hud.cast_bar.item_bar.bind(items)
 	_hud.item_panel.items_chosen.connect(_on_items_chosen)
+	_hud.scroll_panel.scroll_chosen.connect(_on_scroll_chosen)
 	_dm_roll.spawner = _spawner
 	_dm_roll.slots = _player.spell_slots
 	_dm_roll.rolled.connect(_on_dm_rolled)
@@ -816,7 +826,7 @@ func spawn_death_burst(at: Vector2, color: Color, enemy_radius: float) -> DeathB
 
 func is_choosing_level() -> bool:
 	return _hud.level_up_panel.is_open() or _hud.subclass_panel.is_open() or _hud.item_panel.is_open() \
-		or _hud.spell_choice_panel.is_open()
+		or _hud.spell_choice_panel.is_open() or _hud.scroll_panel.is_open()
 
 
 func is_choosing_spell() -> bool:
@@ -825,6 +835,10 @@ func is_choosing_spell() -> bool:
 
 func is_choosing_item() -> bool:
 	return _hud.item_panel.is_open()
+
+
+func is_choosing_scroll() -> bool:
+	return _hud.scroll_panel.is_open()
 
 
 func is_choosing_subclass() -> bool:
@@ -972,9 +986,8 @@ func _on_dm_rolled(face: int, event_id: String) -> void:
 
 ## Drops the ogre chest at a point (added deferred: enemies die inside physics callbacks).
 ## The bot takes it at once (it stands still). Returns it (for tests).
+## T-022: the chest is back — with spell scrolls while items are off (D-040), with items when they are on.
 func drop_chest(at: Vector2) -> ItemChest:
-	if not HeroItems.enabled():
-		return null  # T-018 (D-040): items are off, the ogre leaves no chest
 	var chest: ItemChest = ItemChest.new()
 	chest.target = _player
 	chest.position = at
@@ -1000,6 +1013,9 @@ func open_chest(dc: int) -> void:
 
 
 func _open_chest_now(dc: int) -> void:
+	if not HeroItems.enabled():
+		_open_scroll_chest(dc)
+		return
 	var face: int = Dice.d20()
 	var modifier: int = _player.intelligence_modifier()
 	_chest_result = ItemChest.identify(face, modifier, dc)
@@ -1032,6 +1048,46 @@ func _on_items_chosen(ids: PackedStringArray) -> void:
 		start_slow_motion()  # D-033: the same golden world as a natural 20 on a cast
 
 
+## Scroll chest (T-022): identification d20 + INT vs DC, two scrolls the hero does not have; on 1–5 the
+## random one is drawn now. No scroll to offer — the chest is empty and the game goes on.
+func _open_scroll_chest(dc: int) -> void:
+	var caster: ManualCaster = _player.manual_caster
+	var scrolls: Array[Dictionary] = SpellScroll.draw(SpellScroll.offers(caster))
+	if scrolls.is_empty():
+		_show_next_level()
+		return
+	_scroll_face = Dice.d20()
+	var modifier: int = _player.intelligence_modifier()
+	_chest_result = ItemChest.identify(_scroll_face, modifier, dc)
+	var half_index: int = Dice.roll(1, scrolls.size()) - 1 if _chest_result == ItemChest.Identify.HALF else -1
+	get_tree().paused = true
+	play_sound(&"cast_roll")
+	_hud.scroll_panel.open_scrolls(_scroll_face, modifier, dc, _chest_result, scrolls, half_index, caster.button_spells)
+	if bot_mode:
+		_bot_choose_scroll.call_deferred()
+
+
+## Bot: skips the spin and takes the first scroll (on 1–5 — the random one).
+func _bot_choose_scroll() -> void:
+	_hud.scroll_panel.show_choice()
+	_hud.scroll_panel.choose(0)
+
+
+## The scroll replaces the spell on its button (slots stay); on a natural 20 all slots refill and the
+## golden world starts when the game goes on.
+func _on_scroll_chosen(button: int, id: String) -> void:
+	var old: String = _player.manual_caster.replace_spell(button, id)
+	if bot_mode:
+		print("BOT scroll roll %d key %d %s -> %s at %.1f s" % [_scroll_face, button + 1, old, id, _spawner.run_time])
+	var gold: bool = _chest_result == ItemChest.Identify.BOTH
+	if gold:
+		_player.spell_slots.refill_all()
+	_hud.cast_bar.refresh()
+	_show_next_level()
+	if gold and not get_tree().paused:
+		start_slow_motion()  # D-033: the same golden world as a natural 20 on a cast
+
+
 ## T-012 tiers: the Lightning Bolt is medium (not louder than Fireball).
 func _on_bolt_fired(_from: Vector2, _to: Vector2, hits: int) -> void:
 	play_sound(&"lightning_bolt")
@@ -1060,6 +1116,8 @@ func _on_charges_regained(id: String, added: int) -> void:
 func _on_enemy_spawned(enemy: Enemy) -> void:
 	enemy.damaged.connect(_on_enemy_damaged)
 	enemy.died.connect(_on_enemy_died)
+	if enemy.has_fortitude():
+		enemy.fortitude_checked.connect(_on_fortitude_checked)
 	if bot_mode:
 		damage_stats.watch(enemy)
 	if enemy.role == "elite":
@@ -1100,6 +1158,15 @@ func _on_enemy_died(enemy: Enemy) -> void:
 			print("BOT elite %s died at %.1f s after %.1f s level %d" % [
 				enemy.enemy_id, _spawner.run_time, _spawner.run_time - spawned_at, _player.level,
 			])
+
+
+## Undead Fortitude (T-022): «rises» over a zombie that stays at 1 HP (its body flashes green itself).
+func _on_fortitude_checked(enemy: Enemy, amount: int, rolled: bool, saved: bool) -> void:
+	if saved:
+		_player.manual_caster.show_word(enemy, "UI_STATUS_RISES")
+	if bot_mode:
+		var result: String = ("saved" if saved else "failed") if rolled else "skipped crit"
+		print("BOT fortitude %s dmg %d at %.1f s" % [result, amount, _spawner.run_time])
 
 
 ## T-012: hits are silent (plain and crit): only the damage number.
