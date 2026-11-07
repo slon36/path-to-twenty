@@ -77,7 +77,10 @@ static func describe(card: Dictionary, caster: SpellCaster) -> Dictionary:
 	match kind:
 		SpellCaster.UPGRADE_DICE:
 			lines.append(_t("UI_UPGRADE_DICE"))
-			lines.append(damage_change_line(caster.damage_for(id), caster.damage_for(id, 1)))
+			if SpellCaster.dice_go_to_burst(id):  # T-020: Ice Knife — the die goes to the burst
+				lines.append(damage_change_line(caster.burst_damage_for(id), caster.burst_damage_for(id, 1)))
+			else:
+				lines.append(damage_change_line(caster.damage_for(id), caster.damage_for(id, 1)))
 		SpellCaster.UPGRADE_DIE_SIZE:
 			lines.append(_t("UI_UPGRADE_DIE_SIZE"))
 			lines.append(damage_change_line(caster.damage_for(id), caster.damage_for(id, 0, 1)))

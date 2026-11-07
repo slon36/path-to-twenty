@@ -326,7 +326,8 @@ func test_grease_prone_and_half_speed() -> void:
 	var faller: Enemy = _enemy(O + Vector2(300.0, 0.0))
 	var saver: Enemy = _enemy(O + Vector2(320.0, 20.0), 100)
 	var outside: Enemy = _enemy(O + Vector2(600.0, 0.0))
-	assert_vector(caster.grease_center(O)).is_equal_approx(O + Vector2(406.667, 6.667), Vector2.ONE * 0.01)
+	# T-020: the crowd centre (406.667, 6.667) is too far — the puddle centre stops 100 px from the hero.
+	assert_vector(caster.grease_center(O)).is_equal_approx(O + Vector2(406.667, 6.667).normalized() * 100.0, Vector2.ONE * 0.01)
 	var pool: GreasePool = caster.grease(O + Vector2(310.0, 0.0))
 	pool.set_physics_process(false)
 	assert_bool(pool.is_inside_tree()).is_true()
@@ -380,13 +381,13 @@ func test_button_3_data() -> void:
 	assert_vector(ManualCaster.bolt_size()).is_equal(Vector2(750.0, 76.0))
 	var storm: Dictionary = Data.spells["ice_storm"]
 	assert_str(storm["damage_dice"]).is_equal("2d10")
-	assert_str(storm["params"]["cold_dice"]).is_equal("4d6")
+	assert_str(storm["params"]["cold_dice"]).is_equal("3d6")  # T-020: 4d6 → 3d6
 	assert_float(float(storm["radius_px"])).is_equal(150.0)
 	assert_float(float(storm["params"]["ground_s"])).is_equal(2.0)
 	assert_float(float(storm["params"]["ground_slow"])).is_equal(0.5)
 	var sphere: Dictionary = Data.spells["vitriolic_sphere"]
-	assert_str(sphere["damage_dice"]).is_equal("8d4")  # our translation (SRD 10d4, D-041)
-	assert_str(sphere["params"]["later_dice"]).is_equal("4d4")  # SRD 5d4
+	assert_str(sphere["damage_dice"]).is_equal("10d4")  # T-020: back to SRD (was 8d4)
+	assert_str(sphere["params"]["later_dice"]).is_equal("5d4")  # SRD
 	assert_float(float(sphere["params"]["later_s"])).is_equal(1.0)
 	assert_float(float(sphere["radius_px"])).is_equal(150.0)
 	for id: String in ["fireball", "lightning_bolt", "ice_storm", "vitriolic_sphere"]:
@@ -419,7 +420,7 @@ func test_lightning_bolt_line_76_px() -> void:
 	assert_float(_lost(misses)).is_equal(0.0)
 
 
-# 2d10 + 4d6 (6–44) in r150, half on a save; the ground slows everyone on it by 50% for 2 s.
+# 2d10 + 3d6 (5–38, T-020) in r150, half on a save; the ground slows everyone on it by 50% for 2 s.
 func test_ice_storm_damage_area_and_ground() -> void:
 	var player: Player = _player(5)
 	var caster: ManualCaster = player.manual_caster
@@ -430,7 +431,7 @@ func test_ice_storm_damage_area_and_ground() -> void:
 	var hits: Array[Dictionary] = caster.ice_storm(10, UP, center)
 	assert_int(hits.size()).is_equal(2)
 	var full: float = _lost(inside)
-	assert_float(full).is_between(6.0, 44.0)
+	assert_float(full).is_between(5.0, 38.0)
 	assert_float(_lost(saver)).is_equal(float(floori(full / 2.0)))
 	assert_float(_lost(outside)).is_equal(0.0)
 	assert_int(caster.grounds_now()).is_equal(1)
@@ -449,7 +450,7 @@ func test_ice_storm_damage_area_and_ground() -> void:
 	assert_bool(late.is_slowed()).is_false()
 
 
-# 8d4 acid r150, half on a save; who failed takes 4d4 one second later, who saved — not.
+# 10d4 acid r150, half on a save; who failed takes 5d4 one second later, who saved — not (T-020: SRD).
 func test_vitriolic_sphere_second_hit_only_on_failed_save() -> void:
 	var player: Player = _player(5)
 	var caster: ManualCaster = player.manual_caster
@@ -460,14 +461,14 @@ func test_vitriolic_sphere_second_hit_only_on_failed_save() -> void:
 	var hits: Array[Dictionary] = caster.vitriolic_sphere(10, UP, center)
 	assert_int(hits.size()).is_equal(2)
 	var first: float = _lost(failer)
-	assert_float(first).is_between(8.0, 32.0)
+	assert_float(first).is_between(10.0, 40.0)
 	assert_float(_lost(saver)).is_equal(float(floori(first / 2.0)))
 	var saver_first: float = _lost(saver)
 	assert_int(caster.later_hits_waiting()).is_equal(1)
 	caster.advance(0.9)
 	assert_float(_lost(failer)).is_equal(first)  # not yet
 	caster.advance(0.11)
-	assert_float(_lost(failer) - first).is_between(4.0, 16.0)
+	assert_float(_lost(failer) - first).is_between(5.0, 20.0)
 	assert_float(_lost(saver)).is_equal(saver_first)
 	assert_float(_lost(outside)).is_equal(0.0)
 	assert_int(caster.later_hits_waiting()).is_equal(0)
@@ -510,7 +511,8 @@ func test_bot_flags() -> void:
 	assert_str(MAIN_SCRIPT.orb_element_from_args(["--orb-element=acid"])).is_equal("acid")
 
 
-# Thresholds: Lightning Bolt 3+ enemies on its line, Grease 5+ in its puddle; the orb — any target.
+# Thresholds: Lightning Bolt 3+ enemies on its line (T-020: the densest of 16 directions), Grease
+# (T-020) 3+ enemies within 150 px of the hero; the orb — any target in 675 px.
 func test_bot_thresholds() -> void:
 	var main: Node2D = _main()
 	var hud: Hud = main.get_node("Hud") as Hud
@@ -524,19 +526,24 @@ func test_bot_thresholds() -> void:
 		rat.set_physics_process(false)
 		rat.global_position = at + Vector2(200.0 + i * 20.0, 0.0)
 		rats.append(rat)
-	assert_bool(main.bot_has_target("grease")).is_false()  # 4 in the puddle
+	assert_bool(main.bot_has_target("grease")).is_false()  # 4 enemies, none within 150 px
 	assert_bool(main.bot_has_target("lightning_bolt")).is_true()  # 4 on the line
 	assert_bool(main.bot_has_target("chromatic_orb")).is_true()
 	var fifth: Enemy = spawner.spawn("giant_rat", true)
 	fifth.set_physics_process(false)
 	fifth.global_position = at + Vector2(230.0, 30.0)
-	assert_bool(main.bot_has_target("grease")).is_true()
-	# Spread in three directions: only the nearest one is on the line through it.
+	for i: int in 2:
+		rats[i].global_position = at + Vector2(100.0, 40.0 * i)
+	assert_bool(main.bot_has_target("grease")).is_false()  # 2 within 150 px
+	rats[2].global_position = at + Vector2(-140.0, 0.0)  # edge 128 px away
+	assert_bool(main.bot_has_target("grease")).is_true()  # 3 within 150 px
+	# Spread in four directions, one each: no line has 3.
 	rats[0].global_position = at + Vector2(0.0, 200.0)
 	rats[1].global_position = at + Vector2(-400.0, 0.0)
 	rats[2].global_position = at + Vector2(0.0, -400.0)
+	rats[3].global_position = at + Vector2(400.0, 0.0)
 	fifth.global_position = at + Vector2(-300.0, 300.0)
-	assert_bool(main.bot_has_target("lightning_bolt")).is_false()  # 1 on the line
+	assert_bool(main.bot_has_target("lightning_bolt")).is_false()  # 1 on any line
 	for rat: Enemy in rats:
 		rat.remove_from_group(Enemy.GROUP)
 	fifth.remove_from_group(Enemy.GROUP)

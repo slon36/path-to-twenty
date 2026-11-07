@@ -1,5 +1,5 @@
 # Conventions — соглашения по коду Godot
-_Версия: 2.6 · обновлено: 2026-11-04 · основание: D-001, D-003, D-023, D-040, D-041 · правки по отчётам T-001…T-019_
+_Версия: 2.7 · обновлено: 2026-11-05 · основание: D-001, D-003, D-023, D-040, D-041 · правки по отчётам T-001…T-020_
 
 > Как устроен проект, чтобы любой файл находился за секунду, а Claude Code писал единообразно.
 > Значения с пометкой «стартовое» — проверим в прототипе и поправим.
@@ -34,12 +34,14 @@ game/                  ← всё игровое, по фичам: сцена и
   systems/               общие системы: dice.gd (автозагрузка Dice), game_data.gd (автозагрузка Data),
                          damage_dice.gd (разбор «3x1d4+1»), dm_roll.gd (Бросок Мастера),
                          damage_stats.gd (урон забега по источникам для бота, T-014),
-                         sound.gd (автозагрузка Sound: звуки, шина Sound, M)
+                         sound.gd (автозагрузка Sound: звуки, шина Sound, M),
+                         tempo.gd (Tempo: режим темпа F7 и формулы рычагов, T-020)
 data/                  ← таблицы контента и перевод
   translations.csv
   spells.csv, enemies.csv  (этап 2–4, формат — docs/templates.md)
   dm_rolls.csv, subclasses.csv  (Бросок Мастера; подклассы, T-013)
   items.csv              (магические предметы, T-016; формат — templates.md «Магический предмет»)
+  tempo.csv              (режимы темпа F7, T-020: id, swarm_interval_s, slot1_recharge_s, magnet_px, xp_level2)
 assets/
   art/  audio/  fonts/   audio/ — звуки Kenney CC0 (.ogg/.wav), источник в credits.md
 addons/                ← сторонние дополнения (gdUnit4), версия зафиксирована
@@ -85,7 +87,7 @@ docs/                  ← документы дизайна (главная к�
 ## 5. Управление
 - Действия в Input Map: `move_left`, `move_right`, `move_up`, `move_down`,
   `cast_1`, `cast_2`, `cast_3`, `use_item`, `pause`, `toggle_language` (отладка),
-  `debug_learn_spell` (отладка), `toggle_sound`, `volume_down`, `volume_up`, `toggle_shake`.
+  `debug_learn_spell` (отладка), `toggle_sound`, `volume_down`, `volume_up`, `toggle_shake`, `toggle_tempo`.
 - Клавиши назначать по **физическому коду** (physical keycode), чтобы WASD работали
   при русской раскладке на Mac.
 - Движение: стрелки и WASD, геймпад — левый стик (мёртвая зона 0.2). Диагональ не быстрее прямого движения.
@@ -104,6 +106,7 @@ docs/                  ← документы дизайна (главная к�
   | `toggle_sound` | M | выключить / включить звук (шина Sound), работает и на паузе (T-011) |
   | `volume_down`, `volume_up` | − и = (minus / equal; удержание повторяет) | громкость звука −3 / +3 дБ, от −40 до 0 дБ, по умолчанию −10 дБ; работает и на паузе (T-012) |
   | `toggle_shake` | F6 (на Mac — fn+F6) | тряска экрана вкл / выкл на сессию (сохраняется после «ещё раз», как режим кубика); надпись «Тряска экрана: вкл/выкл» 2 с. Если в системе включено «Уменьшить движение» (macOS: Универсальный доступ → Дисплей), тряски нет независимо от F6 — Godot 4.5+ `DisplayServer.accessibility_should_reduce_animation()` (T-015) |
+  | `toggle_tempo` | F7 (на Mac — fn+F7) | темп игры по кругу «сейчас → быстрее → очень быстро → сейчас», сразу; плашка «Темп: …» 1,5 с (та же надпись, что у F2/F6); режим помнится до выхода из игры (переживает «ещё раз»), на экранах смерти и победы — строка «Темп: …» (T-020, §7d) |
   | `toggle_language` | L | только для отладки |
   | `debug_learn_spell` | F4 | отладка: выучить следующее авто-заклинание (fire_bolt → ray_of_frost → magic_missile), до появления уровней (T-004) |
 
@@ -182,19 +185,41 @@ docs/                  ← документы дизайна (главная к�
 - До выбора кнопки с несколькими вариантами HUD показывает «?» (`UI_CAST_UNKNOWN`, `CastBar.spell_name_shown`);
   внутри на кнопке первый вариант (`BUTTON_SPELLS`: chromatic_orb, misty_step, fireball).
 - Все варианты кнопки 1 требуют врага: нет врага — `NO_TARGET`, ячейка цела (`ManualCaster.has_target`).
+  T-020: у Цветного шара и Кинжала — дальность `range_px` (675 и 450 px по краю, `ManualCaster.shot_range`,
+  `shot_target`): дальше — `NO_TARGET`.
 - Цветной шар: стихия — `ManualCaster.orb_element` (`ORB_ELEMENTS`: fire, cold, lightning, acid; выбор на карточке,
   `SpellChoicePanel.element()`); снаряд (`launch_mote`, projectile_speed) летит к ближайшему по краю врагу,
   кубики d8 бросаются по одному (`orb_hit`), видны `OrbDice` 0,6 с; дубль (`has_double`) — один прыжок на ближайшего
   другого врага в `leap_px` (225, по краю) от цели, новый бросок; второй полёт не прыгает. +2 Разрушения — по стихии
   (`orb_damage`), не по колонке damage_type.
 - Ледяной кинжал: 1d10 колющим цели, затем `burst_dice` (2d6) холода в radius_px (56) — цель и все рядом, DEX — половина.
-- Скольжение: без кубика каста (урона нет), `GreasePool` 150 × 150 в центре `crowd_size` (5) ближайших врагов, 10 с;
+  T-020: `dice_to=burst` — карточки «+1 кубик» идут во взрыв (`SpellCaster.dice_go_to_burst`, `burst_damage_for`),
+  на карточке — урон взрыва (3–18 → 4–24).
+- Скольжение: без кубика каста (урона нет), `GreasePool` 150 × 150 в центре `crowd_size` (5) ближайших врагов
+  (T-020: не дальше `max_center_px` 100 px от героя — лужа между героем и толпой), 10 с;
   при входе и каждую секунду на луже DEX, провал — `Enemy.apply_prone(2 с, 0,5)`: скорость ×0,5, враг нарисован
   лежащим (сплюснут, темнее). Лужа не горит (`GreasePool.is_flammable() == false`).
 - Ледяная буря и Едкая сфера целятся как Огненный шар (`area_target`: густая толпа в target_range_px), летят
-  travel_s. Буря: 2d10 + `cold_dice` 4d6, земля `ground_s` 2 с замедляет на `ground_slow` 0,5 (Slowed обновляется
-  каждый тик на `ground_slow_refresh` 0,1 с). Сфера: 8d4, провалившим — `later_dice` 4d4 через `later_s` 1 с
+  travel_s. Буря: 2d10 + `cold_dice` 3d6 (T-020; было 4d6), земля `ground_s` 2 с замедляет на `ground_slow` 0,5 (Slowed обновляется
+  каждый тик на `ground_slow_refresh` 0,1 с). Сфера: 10d4, провалившим — `later_dice` 5d4 (T-020: числа SRD) через `later_s` 1 с
   (бросок вместе с кастом: крит и множитель грани действуют). Обе — сигнал `blast_released` (тряска 30 px, свой звук).
+
+- Молния (T-020): линия `line_length_px × line_width_px` в самом густом из `directions` (16) направлений вокруг героя
+  (первое — вправо; при равенстве — первое по кругу), где есть враг (`ManualCaster.bolt_direction`; `Vector2.ZERO` —
+  ни одного врага ни на одной линии, `NO_TARGET`). Направление ищется при нажатии и снова, когда кубик показал число.
+
+## 7d. Темп (T-020, D-041, prototype.md §4c)
+- Числа — `data/tempo.csv` (по строке на режим: `now`, `fast`, `very_fast`), расчёт — tools/tempo_presets.py;
+  формулы — `game/systems/tempo.gd` (`Tempo`, не автозагрузка): k = `swarm_interval_s` режима «now» / режима
+  (×1, ×1,5, ×2,14); пороги опыта — 2 ур. `xp_level2`, с 3 ур. `Experience.BASE_THRESHOLDS × k`, `roundi`.
+- Режим сессии — `static var Tempo.current` (по умолчанию `now`), как режим кубика F2: «ещё раз» его не сбрасывает.
+- Применяет `Main.apply_tempo()`: `Spawner.set_tempo_multiplier(k)` (все интервалы потоков ÷k вместе с множителем
+  Броска Мастера; уже отсчитанное ожидание ролей пересчитывается сразу, минута появления роли — нет; огр и босс —
+  как были) и `Player.apply_tempo(id)`: `pickup_radius`, `Experience.set_thresholds` (если новые пороги ниже —
+  недостающие уровни приходят сразу), перезарядка ячейки 1 круга. Fate хранит долю (`slot1_recharge_factor` =
+  12 / 15 = 0,8): «сейчас» 12 с, «быстрее» 8 с, «очень быстро» 5,6 с.
+- Лимит 150 живых остаётся; поток, упёршийся в него, — сигнал `Spawner.cap_hit`.
+- Тексты: `UI_TEMPO_CHANGED` («Темп: %s»), `UI_TEMPO_NOW / _FAST / _VERY_FAST` (`Tempo.name_key`), подсказка `UI_HINT_TEMPO`.
 
 ## 8. Производительность толпы (этап 2)
 - До ~150 врагов — обычные узлы.
@@ -241,7 +266,8 @@ docs/                  ← документы дизайна (главная к�
     T-018: Burning Hands — когда враг касается её конуса (бот стоит: конус к ближайшему врагу).
     T-019: Lightning Bolt — когда на линии 3+ врага (`Main.bot_line_min_hits`); Grease и Ice Storm — 5+ врагов
     в зоне (`Main.bot_zone_min_hits`); Chromatic Orb, Ice Knife, Fireball, Vitriolic Sphere — по готовности
-    (есть цель).
+    (есть цель). T-020: Lightning Bolt — 3+ на линии самого густого направления; Grease — 3+ врага в 150 px
+    от героя (`Main.bot_grease_min_near`, `bot_grease_near_px`); Ice Storm — по-прежнему 5+ в зоне.
   - `--key1=chromatic_orb|ice_knife|grease`, `--key3=fireball|lightning_bolt|ice_storm|vitriolic_sphere`
     (T-018, T-019) — какое заклинание бот берёт на экране выбора кнопки 1 (в начале забега) и кнопки 3 (5 ур.);
     без флага — первый вариант. `--orb-element=fire|cold|lightning|acid` (T-019) — стихия шара, без флага fire.
@@ -249,6 +275,17 @@ docs/                  ← документы дизайна (главная к�
     перед `BOT end` — `BOT hp lost total X` (`Player.hp_lost_total`: с `--immortal` — сколько герой потерял бы).
     tools/bot_summary.py печатает среднее «hp lost» и прыжки шара по зёрнам. Пример сравнения наборов:
     `bash tools/bot_runs.sh bh_lb 7 "1 2 3 4 5 6 7 8" --immortal --collect-all --auto-cast --key1=burning_hands --key3=lightning_bolt`.
+  - `--tempo=now|fast|very_fast` (T-020) — режим темпа бота (без флага — текущий, по умолчанию `now`); в `BOT start`
+    — `tempo=…`. Строки журнала:
+    ```
+    BOT cap hit at T s                       — поток упёрся в 150 живых (не чаще раза в 10 с)
+    BOT tempo set <id> at T s                — F7 во время забега (бот сам не жмёт)
+    BOT tempo kills per min X casts per min Y longest quiet Z s   — перед BOT end
+    ```
+    Убийства — все враги, кроме тотемов босса; касты — ручные (кнопки 1–3); тишина — время забега без убийства,
+    каста, уровня и Броска Мастера (текущая тишина в конце тоже считается). tools/bot_summary.py печатает раздел
+    «-- tempo --»: средние по зёрнам и сколько зёрен упёрлись в лимит (с первой секундой).
+    Пример: `bash tools/bot_runs.sh tempo_fast 7 "1 2 3 4 5 6 7 8" --immortal --collect-all --auto-cast --tempo=fast`.
 - Урон по источникам (T-014, `game/systems/damage_stats.gd`): в конце забега бот печатает перед `BOT end`
   ```
   BOT damage <source> <total> (<доля>%)      — по одной строке на источник

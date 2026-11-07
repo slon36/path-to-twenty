@@ -224,7 +224,7 @@ func test_lightning_bolt_line() -> void:
 	var off: Enemy = _enemy(O + Vector2(300.0, 120.0))
 	var past: Enemy = _enemy(O + Vector2(900.0, 0.0))
 	var behind: Enemy = _enemy(O + Vector2(-200.0, 0.0))
-	assert_object(caster.bolt_target(O)).is_same(near)
+	assert_vector(caster.bolt_direction(O)).is_equal_approx(Vector2.RIGHT, Vector2.ONE * 0.001)  # T-020
 	assert_int(caster.bolt_line_targets(O).size()).is_equal(2)
 	var hits: Array[Dictionary] = caster.lightning_bolt(10, UP, O, near.global_position)
 	var hit_enemies: Array = hits.map(func(hit: Dictionary) -> Enemy: return hit["enemy"])

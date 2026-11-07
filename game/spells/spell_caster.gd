@@ -338,12 +338,31 @@ func damage_for(id: String, extra_dice_upgrades: int = 0, extra_size_upgrades: i
 	if base == null:
 		return null
 	var row: Dictionary = Data.spells[id]
-	var extra_dice: int = upgrade_level(id, UPGRADE_DICE) + extra_dice_upgrades
+	var extra_dice: int = 0 if dice_go_to_burst(id) else upgrade_level(id, UPGRADE_DICE) + extra_dice_upgrades
 	if cantrip_scaled(id):
 		extra_dice += 1
 	var bonus: int = 0 if is_aura(id) else _type_bonus.get(row["damage_type"], 0)
 	var steps: int = upgrade_level(id, UPGRADE_DIE_SIZE) + extra_size_upgrades
 	return base.modified(extra_dice, bonus).with_sides(step_die(base.sides, steps))
+
+
+## True when the «+1 die» cards of a spell go to its burst_dice, not to damage_dice (T-020, params
+## dice_to=burst; Ice Knife — SRD: the higher-level dice go to the cold burst).
+static func dice_go_to_burst(id: String) -> bool:
+	return str(Data.spells.get(id, {}).get("params", {}).get("dice_to", "")) == "burst"
+
+
+## Burst damage of a spell now (Ice Knife: burst_dice 2d6 + type bonus of burst_type; T-020: + «+1 die»
+## cards when dice_go_to_burst). extra_dice_upgrades previews a card. Null without burst_dice.
+func burst_damage_for(id: String, extra_dice_upgrades: int = 0) -> DamageDice:
+	var params: Dictionary = Data.spells.get(id, {}).get("params", {})
+	if not params.has("burst_dice"):
+		return null
+	var burst: DamageDice = DamageDice.parse(str(params["burst_dice"]))
+	if burst == null:
+		return null
+	var extra_dice: int = upgrade_level(id, UPGRADE_DICE) + extra_dice_upgrades if dice_go_to_burst(id) else 0
+	return burst.modified(extra_dice, type_bonus(str(params.get("burst_type", ""))))
 
 
 ## Die after `steps` steps of DIE_STEPS, never above the cap: step_die(4, 1) → 6, step_die(10, 5) → 12.

@@ -1,0 +1,4 @@
+id,swarm_interval_s,slot1_recharge_s,magnet_px,xp_level2,numbers_from
+now,1.5,15,80,10,"prototype.md §4c (D-041), tools/tempo_presets.py"
+fast,1.0,10,140,15,"prototype.md §4c (D-041), tools/tempo_presets.py"
+very_fast,0.7,7,200,14,"prototype.md §4c (D-041), tools/tempo_presets.py"

@@ -11,6 +11,9 @@ damage, damage_order = {}, []
 items = []
 # T-019: "BOT hp lost total X" (one per run) -> mean; "BOT orb leap at T s" (many) -> count per seed.
 hp_lost, leaps = [], []
+# T-020: "BOT tempo kills per min X casts per min Y longest quiet Z s" (one per run) -> means;
+# "BOT cap hit at T s" (at most one in 10 s) -> count and first time per seed; "BOT start ... tempo=ID".
+tempo, caps, modes = {"kills": [], "casts": [], "quiet": []}, [], set()
 for s in seeds:
     try:
         text = open(os.path.join(reports, f"bot_{label}_seed{s}.log"), encoding="utf-8").read()
@@ -21,7 +24,13 @@ for s in seeds:
         levels.setdefault(int(lvl), {"t": [], "target": int(target)})["t"].append(float(t))
     ends += [f"seed {s}: " + l[4:] for l in re.findall(r"^BOT end.*$", text, re.M)]
     other += [f"seed {s}: " + l[4:] for l in re.findall(
-        r"^BOT (?!level|start|end|dm roll|damage |item wand bolt |item regain |hp lost |orb leap ).*$", text, re.M)]
+        r"^BOT (?!level|start|end|dm roll|damage |item wand bolt |item regain |hp lost |orb leap |tempo kills |cap hit ).*$",
+        text, re.M)]
+    modes.update(re.findall(r"^BOT start .*tempo=(\w+)", text, re.M))
+    for k, c, q in re.findall(r"^BOT tempo kills per min ([\d.]+) casts per min ([\d.]+) longest quiet ([\d.]+) s", text, re.M):
+        tempo["kills"].append(float(k)); tempo["casts"].append(float(c)); tempo["quiet"].append(float(q))
+    cap_times = [float(t) for t in re.findall(r"^BOT cap hit at ([\d.]+) s", text, re.M)]
+    caps.append((s, len(cap_times), cap_times[0] if cap_times else None))
     hits = [int(k) for k in re.findall(r"^BOT item wand bolt hits (\d+)", text, re.M)]
     regained = sum(int(k) for k in re.findall(r"^BOT item regain \S+ \+(\d+)", text, re.M))
     if hits or regained:
@@ -53,6 +62,13 @@ if damage:
 if items: print("-- items --"); print("\n".join(items))
 if hp_lost: print(f"hp lost (mean over {len(hp_lost)} seeds) | {statistics.mean(hp_lost):.1f} | min-max {min(hp_lost)}-{max(hp_lost)}")
 if any(leaps): print(f"orb leaps per seed | {' '.join(map(str, leaps))} | mean {statistics.mean(leaps):.1f}")
+if tempo["kills"]:
+    print(f"-- tempo {'/'.join(sorted(modes)) or '?'} (mean over {len(tempo['kills'])} seeds) --")
+    print(f"kills per min {statistics.mean(tempo['kills']):.1f} | casts per min {statistics.mean(tempo['casts']):.1f}"
+          f" | longest quiet {statistics.mean(tempo['quiet']):.1f} s (max {max(tempo['quiet']):.1f})")
+    hit = [c for c in caps if c[1]]
+    print(f"cap hit (150 alive): {len(hit)}/{len(caps)} seeds"
+          + "".join(f" | seed {sd}: {n} lines, first at {t:.0f} s" for sd, n, t in hit))
 print("-- events --"); print("\n".join(other) or "(none)")
 print("-- ends --"); print("\n".join(ends) or "(none)")
 print(f"ERROR/WARNING lines in bot logs: {errors}")
