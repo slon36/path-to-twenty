@@ -22,8 +22,13 @@ extends CanvasLayer
 ## subclass screen; the hint «4 — use item» is hidden while the items are off.
 ## T-020: F7 «Tempo: …» on the same notice label for tempo_notice_seconds (1.5 s); the hints list F7;
 ## the game over and victory panels show the tempo of the run (a line under the time).
+## T-023: the results of the run on both panels (ResultsBlock, made in code above «Play again»); F3 — the
+## debug overlay at the bottom left: FPS, enemies alive, run time (on / off for the session).
 
 signal play_again_pressed
+
+## F3 overlay on (T-023): kept for the session, like the cast die mode («play again» keeps it).
+static var debug_overlay_on: bool = false
 
 ## Seconds the dice mode notice stays (T-006: 2 s).
 @export var dice_mode_seconds: float = 2.0
@@ -53,6 +58,14 @@ var _tempo: String = Tempo.DEFAULT
 ## Tempo lines of the game over and victory panels (T-020, made in code under the time).
 var _game_over_tempo_label: Label = null
 var _victory_tempo_label: Label = null
+## Results of the run on the game over and victory panels (T-023).
+var _game_over_results: ResultsBlock = null
+var _victory_results: ResultsBlock = null
+## F3 overlay (T-023) and what it shows.
+var _debug_label: Label = null
+var _debug_fps: int = 0
+var _debug_enemies: int = 0
+var _debug_seconds: float = 0.0
 var _shake_enabled: bool = true
 var _flash_left: float = 0.0
 var _hurt_edges_left: float = 0.0
@@ -112,6 +125,10 @@ func _ready() -> void:
 	move_child(scroll_panel, subclass_panel.get_index() + 1)
 	_game_over_tempo_label = _result_line(_survived_label, "GameOverTempoLabel")
 	_victory_tempo_label = _result_line(_hero_level_label, "VictoryTempoLabel")
+	_game_over_results = _results_block(_play_again_button, "GameOverResults")
+	_victory_results = _results_block(_victory_button, "VictoryResults")
+	_debug_label = _make_debug_label()
+	set_debug_overlay(debug_overlay_on)
 	_game_over.visible = false
 	_victory.visible = false
 	_play_again_button.pressed.connect(play_again_pressed.emit)
@@ -170,11 +187,73 @@ func set_time(seconds: float) -> void:
 	_time_label.text = format_time(seconds)
 
 
-## Shows the game over panel with the survived time.
-func show_game_over(survived_seconds: float) -> void:
+## Shows the game over panel with the survived time; T-023: and the results of the run (Main.run_summary).
+func show_game_over(survived_seconds: float, summary: Dictionary = {}) -> void:
 	_survived_seconds = survived_seconds
+	_game_over_results.show_summary(summary, true)
 	_game_over.visible = true
 	_update_texts()
+
+
+## Lines of the results block on the game over and the victory panel (tests).
+func game_over_results() -> PackedStringArray:
+	return _game_over_results.texts()
+
+
+func victory_results() -> PackedStringArray:
+	return _victory_results.texts()
+
+
+## F3 (T-023): the debug overlay on / off; kept for the session.
+func set_debug_overlay(on: bool) -> void:
+	debug_overlay_on = on
+	_debug_label.visible = on
+	_debug_label.text = debug_text()
+
+
+func is_debug_overlay_shown() -> bool:
+	return _debug_label.visible
+
+
+## What the overlay shows now: FPS, enemies alive, run time.
+func set_debug_stats(fps: int, enemies: int, seconds: float) -> void:
+	_debug_fps = fps
+	_debug_enemies = enemies
+	_debug_seconds = seconds
+	if _debug_label.visible:
+		_debug_label.text = debug_text()
+
+
+## «FPS 60 · enemies 42 · 3:15».
+func debug_text() -> String:
+	return tr("UI_DEBUG_OVERLAY") % [_debug_fps, _debug_enemies, format_time(_debug_seconds)]
+
+
+func _make_debug_label() -> Label:
+	var label: Label = Label.new()
+	label.name = "DebugOverlay"
+	label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	label.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	label.offset_left = 32.0
+	label.offset_top = -64.0
+	label.offset_right = 632.0
+	label.offset_bottom = -24.0
+	label.add_theme_font_size_override("font_size", 24)
+	label.add_theme_color_override("font_color", Color(0.75, 1.0, 0.75))
+	label.add_theme_color_override("font_outline_color", Color.BLACK)
+	label.add_theme_constant_override("outline_size", 6)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(label)
+	return label
+
+
+## A results block (T-023) right above `button` in its list.
+func _results_block(button: Control, node_name: String) -> ResultsBlock:
+	var block: ResultsBlock = ResultsBlock.new()
+	block.name = node_name
+	button.add_sibling(block)
+	button.get_parent().move_child(block, button.get_index())
+	return block
 
 
 func is_game_over_shown() -> bool:
@@ -278,10 +357,11 @@ func is_boss_incoming_shown() -> bool:
 	return _boss_label.visible
 
 
-## Shows the victory panel: run time and hero level (T-010).
-func show_victory(run_seconds: float, hero_level: int) -> void:
+## Shows the victory panel: run time and hero level (T-010); T-023: and the results of the run.
+func show_victory(run_seconds: float, hero_level: int, summary: Dictionary = {}) -> void:
 	_victory_seconds = run_seconds
 	_victory_level = hero_level
+	_victory_results.show_summary(summary, false)
 	_victory.visible = true
 	boss_bar.visible = false
 	_update_texts()
@@ -381,6 +461,8 @@ func _update_texts() -> void:
 	_hero_level_label.text = tr("UI_HERO_LEVEL") % _victory_level
 	_victory_button.text = tr("UI_PLAY_AGAIN")
 	_victory_hint.text = tr("UI_HINT_PLAY_AGAIN")
+	if _debug_label != null:
+		_debug_label.text = debug_text()
 	if _game_over_tempo_label != null:
 		_game_over_tempo_label.text = tempo_text()
 		_victory_tempo_label.text = tempo_text()

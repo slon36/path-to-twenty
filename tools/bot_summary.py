@@ -20,6 +20,9 @@ button2 = []
 # T-022: "BOT fortitude saved|failed|skipped crit dmg D at T s" (many per run) -> lethal hits on zombies,
 # how many rose (saved), share and mean damage, per seed and in total ("-- zombie fortitude --").
 fortitude, fort_total = [], {"saved": 0, "failed": 0, "skipped crit": 0, "dmg": []}
+# T-023: "BOT overkill total X src:N src:N ..." (one per run) -> mean total and by source ("-- overkill --");
+# "BOT journal <path of runs.csv>" -> printed once at the end.
+overkill, overkill_src, journal_path = [], {}, None
 for s in seeds:
     try:
         text = open(os.path.join(reports, f"bot_{label}_seed{s}.log"), encoding="utf-8").read()
@@ -30,7 +33,7 @@ for s in seeds:
         levels.setdefault(int(lvl), {"t": [], "target": int(target)})["t"].append(float(t))
     ends += [f"seed {s}: " + l[4:] for l in re.findall(r"^BOT end.*$", text, re.M)]
     other += [f"seed {s}: " + l[4:] for l in re.findall(
-        r"^BOT (?!level|start|end|dm roll|damage |item wand bolt |item regain |hp lost |orb leap |tempo kills |cap hit |web restrained |hold target |fortitude ).*$",
+        r"^BOT (?!level|start|end|dm roll|damage |item wand bolt |item regain |hp lost |orb leap |tempo kills |cap hit |web restrained |hold target |fortitude |overkill |journal ).*$",
         text, re.M)]
     modes.update(re.findall(r"^BOT start .*tempo=(\w+)", text, re.M))
     for k, c, q in re.findall(r"^BOT tempo kills per min ([\d.]+) casts per min ([\d.]+) longest quiet ([\d.]+) s", text, re.M):
@@ -59,6 +62,11 @@ for s in seeds:
         fort_total["dmg"] += dmg
         fortitude.append(f"seed {s}: lethal {len(fort)} | rose {n['saved']} ({100 * n['saved'] / len(fort):.0f}%) | "
                          f"failed {n['failed']} | crit (no save) {n['skipped crit']} | mean dmg {statistics.mean(dmg):.1f}")
+    for total, rest in re.findall(r"^BOT overkill total (\d+)(.*)$", text, re.M):
+        overkill.append(int(total))
+        for src, n in re.findall(r"(\w+):(\d+)", rest):
+            overkill_src.setdefault(src, []).append(int(n))
+    journal_path = (re.findall(r"^BOT journal (.+)$", text, re.M) or [journal_path])[-1]
     hp_lost += [int(x) for x in re.findall(r"^BOT hp lost total (\d+)", text, re.M)]
     leaps.append(len(re.findall(r"^BOT orb leap ", text, re.M)))
     for total, dps in re.findall(r"^BOT damage total (\d+) dps ([\d.]+)", text, re.M):
@@ -90,6 +98,12 @@ if fortitude:
           f"failed {fort_total['failed']} | crit (no save) {fort_total['skipped crit']} | "
           f"rolled saves risen {100 * fort_total['saved'] / max(fort_total['saved'] + fort_total['failed'], 1):.0f}% | "
           f"mean dmg {statistics.mean(fort_total['dmg']):.1f}")
+if overkill:
+    n = len(overkill)
+    print(f"-- overkill (mean over {n} seeds; damage above the health left on killing hits) --")
+    print(f"total | {statistics.mean(overkill):.0f} | min-max {min(overkill)}-{max(overkill)}")
+    for src in sorted(overkill_src, key=lambda k: -sum(overkill_src[k])):
+        print(f"{src:15} | {sum(overkill_src[src]) / n:9.0f}")
 if hp_lost: print(f"hp lost (mean over {len(hp_lost)} seeds) | {statistics.mean(hp_lost):.1f} | min-max {min(hp_lost)}-{max(hp_lost)}")
 if any(leaps): print(f"orb leaps per seed | {' '.join(map(str, leaps))} | mean {statistics.mean(leaps):.1f}")
 if tempo["kills"]:
@@ -102,3 +116,4 @@ if tempo["kills"]:
 print("-- events --"); print("\n".join(other) or "(none)")
 print("-- ends --"); print("\n".join(ends) or "(none)")
 print(f"ERROR/WARNING lines in bot logs: {errors}")
+if journal_path: print(f"journal: {journal_path} (and choices.csv next to it)")
