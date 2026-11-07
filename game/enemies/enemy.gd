@@ -385,7 +385,7 @@ func update_contact(delta: float, touching: bool) -> bool:
 		return false
 	_contact_cooldown = CONTACT_INTERVAL
 	if is_instance_valid(target):
-		target.take_damage(roll_contact_damage())
+		target.take_damage(roll_contact_damage(), enemy_id)
 	return true
 
 

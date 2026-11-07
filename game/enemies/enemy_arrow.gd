@@ -16,6 +16,8 @@ signal hit(player: Player, amount: int)
 ## px/s and damage — set by the archer from its numbers (prototype.md §6: 350 px/s, 2).
 var speed: float = 350.0
 var damage: int = 2
+## Enemy id of the shooter (T-023: the run journal counts the hero's lost health by source).
+var source_id: String = "goblin_archer"
 var direction: Vector2 = Vector2.RIGHT
 
 var _age: float = 0.0
@@ -56,7 +58,7 @@ func strike(player: Player) -> void:
 	if _spent or player == null:
 		return
 	_spent = true
-	player.take_damage(damage)
+	player.take_damage(damage, source_id)
 	hit.emit(player, damage)
 	queue_free()
 

@@ -71,7 +71,7 @@ func move(delta: float) -> void:
 			if not _charge_hit and is_touching(target):
 				_charge_hit = true
 				_contact_cooldown = CONTACT_INTERVAL  # no second contact hit right away
-				target.take_damage(damage_min)
+				target.take_damage(damage_min, enemy_id)
 			_state_left -= delta
 			if _state_left <= TIME_EPSILON:
 				end_charge()

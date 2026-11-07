@@ -112,6 +112,7 @@ func shoot() -> EnemyArrow:
 	arrow.direction = (target.global_position - global_position).normalized()
 	arrow.speed = arrow_speed
 	arrow.damage = damage_min
+	arrow.source_id = enemy_id
 	arrow.position = global_position + arrow.direction * (radius + 4.0)
 	if attacks_parent != null:
 		attacks_parent.add_child(arrow)
