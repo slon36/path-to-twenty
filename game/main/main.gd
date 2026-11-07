@@ -72,6 +72,11 @@ extends Node2D
 ## 10 s) when the 150 cap refuses a stream enemy, «BOT tempo kills per min X casts per min Y longest
 ## quiet Z s» before «BOT end» (quiet — run time without a kill, a manual cast, a level or a DM Roll).
 ## Step 0: Grease — the bot casts it with bot_grease_min_near (3) enemies within bot_grease_near_px (150).
+## T-021 (D-041, prototype.md §4b): button 2 has a choice on level 3 — Misty Step / Web / Hold Person. Bot:
+## `--key2=misty_step|web|hold_person`; --auto-cast: Web with bot_web_min_hits (3) enemies in its square,
+## Hold Person whenever a humanoid is in reach (Misty Step — never, as before). Log:
+## «BOT web restrained N burned|expired at T s» when a web is gone, «BOT hold target ID result
+## paralyzed|saved|immune at T s»; the burning web damage is the source web_fire.
 
 const LOCALES: PackedStringArray = ["en", "ru"]
 const DAMAGE_NUMBER_SCRIPT: GDScript = preload("res://game/spells/damage_number.gd")
@@ -120,6 +125,8 @@ const LEVEL_TARGET_SECONDS: Dictionary[int, float] = {
 ## bot_grease_near_px of the hero (by edge).
 @export var bot_grease_min_near: int = 3
 @export var bot_grease_near_px: float = 150.0
+## Bot --auto-cast (T-021): Web with bot_web_min_hits enemies in the square it would cover.
+@export var bot_web_min_hits: int = 3
 ## Sparkle of a picked crystal (T-015 step 1д), looks.
 @export var gem_sparkle_color: Color = Color(0.7, 1.0, 1.0, 0.7)
 @export var gem_sparkle_radius: float = 16.0
@@ -148,7 +155,9 @@ var bot_subclass: String = "ruin"
 ## Item the bot takes from the chest (T-016: --item=wand|power, default wand).
 var bot_item: String = HeroItems.WAND
 ## Spells the bot takes on buttons 1 and 3 (T-018: --key1=…, --key3=…; default — the first option).
-var bot_spells: Dictionary[int, String] = {0: ManualCaster.BUTTON_SPELLS[0], 2: ManualCaster.BUTTON_SPELLS[2]}
+var bot_spells: Dictionary[int, String] = {
+	0: ManualCaster.BUTTON_SPELLS[0], 1: ManualCaster.BUTTON_SPELLS[1], 2: ManualCaster.BUTTON_SPELLS[2],
+}
 ## Chromatic Orb element the bot picks on its card (T-019: --orb-element=…, default fire).
 var bot_orb_element: String = ManualCaster.ORB_ELEMENTS[0]
 ## The level waiting for a spell choice before its cards; empty when none (T-018).
@@ -254,6 +263,9 @@ func _ready() -> void:
 	_player.manual_caster.orb_leaped.connect(_on_orb_leaped)
 	_player.manual_caster.ice_knife_released.connect(_on_ice_knife_released)
 	_player.manual_caster.grease_created.connect(_on_grease_created)
+	_player.manual_caster.web_created.connect(_on_web_created)
+	_player.manual_caster.hold_cast.connect(_on_hold_cast)
+	_player.manual_caster.hold_immune.connect(_on_hold_immune)
 	_player.manual_caster.blast_released.connect(_on_blast_released)
 	_player.hurt.connect(_on_player_hurt)
 	_hud.cast_bar.bind(_player.manual_caster)
@@ -281,9 +293,9 @@ func _ready() -> void:
 	_player.manual_caster.spell_cast.connect(_on_manual_spell_cast)
 	apply_tempo()
 	if bot_mode:
-		print("BOT start seed=%d immortal=%s collect_all=%s subclass=%s auto_cast=%s key1=%s orb_element=%s key3=%s tempo=%s" % [
+		print("BOT start seed=%d immortal=%s collect_all=%s subclass=%s auto_cast=%s key1=%s orb_element=%s key2=%s key3=%s tempo=%s" % [
 			run_seed, str(immortal), str(collect_all), bot_subclass, str(auto_cast), bot_spells[0], bot_orb_element,
-			bot_spells[2], Tempo.current,
+			bot_spells[1], bot_spells[2], Tempo.current,
 		])
 	open_start_choice()
 
@@ -342,7 +354,7 @@ static func seed_from_args(args: PackedStringArray, fallback: int) -> int:
 func bot_auto_cast() -> Array[int]:
 	var caster: ManualCaster = _player.manual_caster
 	var cast: Array[int] = []
-	for button: int in [0, 2]:
+	for button: int in [0, 1, 2]:
 		if not caster.is_unlocked(button) or caster.is_rolling():
 			continue
 		if caster.slots.current(ManualCaster.circle_of(button)) < 1:
@@ -376,6 +388,10 @@ func bot_has_target(id: String) -> bool:
 			return caster.enemies_in_radius(at, bot_grease_near_px).size() >= bot_grease_min_near
 		"chromatic_orb", "ice_knife":
 			return caster.has_target(id, at)
+		"web":
+			return caster.web_targets(at).size() >= bot_web_min_hits
+		"hold_person":
+			return caster.hold_target(at) != null
 	return false
 
 
@@ -391,8 +407,8 @@ static func orb_element_from_args(args: PackedStringArray) -> String:
 	return ManualCaster.ORB_ELEMENTS[0]
 
 
-## --key1=ID / --key3=ID from the user arguments (T-018, bot): an option of that button
-## (button 0 or 2), otherwise its first option.
+## --key1=ID / --key2=ID / --key3=ID from the user arguments (T-018, T-021, bot): an option of that
+## button (0, 1 or 2), otherwise its first option.
 static func spell_from_args(args: PackedStringArray, button: int) -> String:
 	var options: PackedStringArray = ManualCaster.options(button)
 	var prefix: String = "--key%d=" % (button + 1)
@@ -614,6 +630,34 @@ func _on_ice_knife_released(_center: Vector2, natural_20: bool) -> void:
 
 func _on_grease_created(_pool: GreasePool) -> void:
 	play_sound(&"grease")
+
+
+## T-021: Web — the Grease sound (no new sound file); a burning web — the Burning Hands one. Bot: a line
+## when it is gone.
+func _on_web_created(web: WebPool) -> void:
+	play_sound(&"grease")
+	web.ignited.connect(func(_web: WebPool) -> void: play_sound(&"burning_hands"))
+	web.finished.connect(_on_web_finished)
+
+
+func _on_web_finished(_web: WebPool, burned: bool, restrained: int) -> void:
+	if bot_mode:
+		print("BOT web restrained %d %s at %.1f s" % [restrained, "burned" if burned else "expired",
+			_spawner.run_time])
+
+
+## T-021: Hold Person — the teleport sound, lower (no new sound file).
+func _on_hold_cast(target: Enemy, saved: bool) -> void:
+	play_sound(&"teleport")
+	if bot_mode:
+		print("BOT hold target %s result %s at %.1f s" % [target.enemy_id, "saved" if saved else "paralyzed",
+			_spawner.run_time])
+
+
+func _on_hold_immune(enemy: Enemy) -> void:
+	if bot_mode:
+		print("BOT hold target %s result immune at %.1f s" % [enemy.enemy_id if enemy != null else "none",
+			_spawner.run_time])
 
 
 func _on_blast_released(spell_id: String, _center: Vector2, _radius: float, natural_20: bool) -> void:
