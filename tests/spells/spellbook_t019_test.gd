@@ -88,7 +88,7 @@ func _press(action: StringName) -> InputEventAction:
 
 func test_options_of_buttons_1_and_3() -> void:
 	assert_array(Array(ManualCaster.options(0))).is_equal(["chromatic_orb", "ice_knife", "grease"])
-	assert_array(Array(ManualCaster.options(1))).is_equal(["misty_step"])
+	assert_array(Array(ManualCaster.options(1))).is_equal(["misty_step", "web", "hold_person"])  # T-021
 	assert_array(Array(ManualCaster.options(2))).is_equal(
 		["fireball", "lightning_bolt", "ice_storm", "vitriolic_sphere"])
 	for id: String in ["thunderwave", "burning_hands"]:
@@ -111,6 +111,8 @@ func test_three_cards_on_level_1_four_on_level_5() -> void:
 	player.add_xp(player.experience.thresholds[3])  # levels 2, 3, 4, 5
 	hud.level_up_panel.choose(0)
 	hud.subclass_panel.choose(0)
+	assert_int(hud.spell_choice_panel.card_count()).is_equal(3)  # T-021: button 2 on level 3
+	hud.spell_choice_panel.choose(0)
 	hud.level_up_panel.choose(0)
 	hud.level_up_panel.choose(0)
 	assert_bool(hud.spell_choice_panel.is_open()).is_true()
@@ -122,14 +124,14 @@ func test_three_cards_on_level_1_four_on_level_5() -> void:
 	hud.level_up_panel.choose(0)
 
 
-# Buttons 1 and 3 show «?» until their choice; button 2 (one option) shows its spell.
+# Buttons 1 and 3 show «?» until their choice; T-021: button 2 too (a choice on level 3).
 func test_question_mark_before_choice() -> void:
 	var main: Node2D = _main()
 	var hud: Hud = main.get_node("Hud") as Hud
 	var bar: CastBar = hud.cast_bar
 	bar.refresh()
 	assert_str(bar.name_shown(0)).is_equal("1 · ?")
-	assert_str(bar.name_shown(1)).is_equal("2 · Misty Step")
+	assert_str(bar.name_shown(1)).is_equal("2 · ?")
 	assert_str(bar.name_shown(2)).is_equal("3 · ?")
 	TranslationServer.set_locale("ru")
 	bar.refresh()
@@ -378,7 +380,7 @@ func test_grease_does_not_burn() -> void:
 # --- Button 3 options -------------------------------------------------------------------------
 
 func test_button_3_data() -> void:
-	assert_vector(ManualCaster.bolt_size()).is_equal(Vector2(750.0, 76.0))
+	assert_vector(ManualCaster.bolt_size()).is_equal(Vector2(750.0, 114.0))  # T-021: 76 → 114
 	var storm: Dictionary = Data.spells["ice_storm"]
 	assert_str(storm["damage_dice"]).is_equal("2d10")
 	assert_str(storm["params"]["cold_dice"]).is_equal("3d6")  # T-020: 4d6 → 3d6
@@ -405,14 +407,14 @@ func test_fireball_damage_and_radius() -> void:
 	assert_float(_lost(outside)).is_equal(0.0)
 
 
-# The line is 76 px wide: a circle 45 px off the line touches it, 51 px off does not.
-func test_lightning_bolt_line_76_px() -> void:
+# T-021: the line is 114 px wide (was 76): a rat circle 68 px off the line touches it, 70 px off does not.
+func test_lightning_bolt_line_114_px() -> void:
 	var player: Player = _player(5)
 	var caster: ManualCaster = player.manual_caster
 	caster.choose_spell(2, "lightning_bolt")
 	var near: Enemy = _enemy(O + Vector2(100.0, 0.0))
-	var touches: Enemy = _enemy(O + Vector2(500.0, 38.0 + RAT_RADIUS - 1.0))
-	var misses: Enemy = _enemy(O + Vector2(500.0, -(38.0 + RAT_RADIUS + 1.0)))
+	var touches: Enemy = _enemy(O + Vector2(500.0, 57.0 + RAT_RADIUS - 1.0))
+	var misses: Enemy = _enemy(O + Vector2(500.0, -(57.0 + RAT_RADIUS + 1.0)))
 	var hits: Array[Dictionary] = caster.lightning_bolt(10, UP, O, near.global_position)
 	var hit_enemies: Array = hits.map(func(hit: Dictionary) -> Enemy: return hit["enemy"])
 	assert_array(hit_enemies).contains_exactly_in_any_order([near, touches])

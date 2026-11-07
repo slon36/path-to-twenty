@@ -64,7 +64,7 @@ func test_cast_bar_shows_buttons_and_slots() -> void:
 	assert_bool(bar.visible).is_true()
 	# T-019 (D-041): button 1 chosen at the start (Chromatic Orb); button 3 — «?» until its choice.
 	assert_str(bar.name_shown(0)).is_equal("1 · Chromatic Orb")
-	assert_str(bar.name_shown(1)).is_equal("2 · Misty Step")
+	assert_str(bar.name_shown(1)).is_equal("2 · ?")  # T-021: a choice on level 3
 	assert_str(bar.name_shown(2)).is_equal("3 · ?")
 	assert_str(bar.slots_shown(0)).is_equal("●●")
 	assert_str(bar.slots_shown(1)).is_equal("")

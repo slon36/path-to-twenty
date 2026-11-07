@@ -92,6 +92,9 @@ func test_choice_screen_on_level_3_before_cards() -> void:
 	hud.subclass_panel._unhandled_input(press)
 	assert_str(player.subclass).is_equal("fate")
 	assert_bool(hud.subclass_panel.is_open()).is_false()
+	# T-021: then the spell of button 2, then the cards.
+	assert_bool(hud.spell_choice_panel.is_open()).is_true()
+	hud.spell_choice_panel.choose(0)
 	assert_bool(hud.level_up_panel.is_open()).is_true()
 	assert_bool(get_tree().paused).is_true()
 	assert_str(hud.level_up_panel._title_label.text).is_equal(tr("UI_LEVEL_UP_TITLE") % 3)
@@ -112,6 +115,7 @@ func test_choice_between_level_2_and_4_cards() -> void:
 	hud.level_up_panel.choose(0)  # level 2
 	assert_bool(hud.subclass_panel.is_open()).is_true()
 	hud.subclass_panel.choose(0)  # Ruin
+	hud.spell_choice_panel.choose(0)  # T-021: button 2
 	assert_str(hud.level_up_panel.reward_text()).contains("Ruin")
 	hud.level_up_panel.choose(0)  # level 3
 	assert_bool(hud.subclass_panel.is_open()).is_false()
@@ -367,7 +371,8 @@ func test_texts_en_and_ru() -> void:
 	assert_str(shown[0]).is_equal("Уровень 3! Выберите подкласс")
 	assert_array(Array(shown)).contains(["Разрушение", "Судьба", "Нажмите на карточку или 1 / 2"])
 	hud.subclass_panel.choose(1)
-	assert_str(hud.level_up_panel.reward_text()).is_equal(
+	hud.spell_choice_panel.choose(0)  # T-021: button 2
+	assert_str(hud.level_up_panel.reward_text()).starts_with(
 		"Получено: подкласс Судьба (касты критуют на 16–20, крит возвращает ячейку)")
 
 

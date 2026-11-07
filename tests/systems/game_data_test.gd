@@ -37,12 +37,12 @@ func _translation_keys() -> Dictionary:
 ## Burning Hands stay in the table, switched off.
 func test_exactly_10_spells_and_6_enemies() -> void:
 	var data: Node = _loaded()
-	assert_int(data.spells.size()).is_equal(15)
+	assert_int(data.spells.size()).is_equal(17)
 	assert_int(data.enemies.size()).is_equal(6)
 	assert_array(data.spells.keys()).contains_exactly_in_any_order([
 		"fire_bolt", "ray_of_frost", "shocking_grasp", "magic_missile",
 		"scorching_ray", "thunderwave", "misty_step", "fireball", "burning_hands", "lightning_bolt",
-		"chromatic_orb", "ice_knife", "grease", "ice_storm", "vitriolic_sphere",
+		"chromatic_orb", "ice_knife", "grease", "ice_storm", "vitriolic_sphere", "web", "hold_person",
 	])
 	for id: String in ["thunderwave", "burning_hands"]:
 		assert_str(data.spells[id]["status"]).is_equal("выключено (D-041)")
@@ -113,7 +113,7 @@ func test_missing_column_is_reported() -> void:
 	file.close()
 	var result: Array = []
 	await assert_error(func() -> void: result.append(GAME_DATA_SCRIPT.load_table(BROKEN_PATH, GAME_DATA_SCRIPT.ENEMY_COLUMNS))) \
-		.is_push_error("GameData: %s is missing columns: role, hp_base, hp_growth_per_min, speed, damage, attack_pattern, ac, save_bonus, first_minute, spawn, xp, teaches, source, numbers_from, status" % BROKEN_PATH)
+		.is_push_error("GameData: %s is missing columns: role, hp_base, hp_growth_per_min, speed, damage, attack_pattern, ac, save_bonus, first_minute, spawn, xp, teaches, source, numbers_from, status, creature_type" % BROKEN_PATH)
 	assert_int(result.size()).is_equal(1)
 	assert_bool((result[0] as Dictionary).is_empty()).is_true()
 
@@ -121,7 +121,7 @@ func test_missing_column_is_reported() -> void:
 func test_autoload_data_is_registered_and_loaded() -> void:
 	assert_object(Data).is_not_null()
 	assert_object(Data.get_script()).is_equal(GAME_DATA_SCRIPT)
-	assert_int(Data.spells.size()).is_equal(15)
+	assert_int(Data.spells.size()).is_equal(17)
 	assert_int(Data.enemies.size()).is_equal(6)
 
 
