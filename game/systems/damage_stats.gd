@@ -10,11 +10,12 @@ extends RefCounted
 
 ## Sources in log order (T-014 step 5; T-016: item_wand — the Wand of Lightning Bolts;
 ## T-018: burning_hands, lightning_bolt — the new manual spells; T-019: chromatic_orb, ice_knife,
-## ice_storm, vitriolic_sphere; thunderwave and burning_hands are off (D-041) and stay at 0).
+## ice_storm, vitriolic_sphere; thunderwave and burning_hands are off (D-041) and stay at 0;
+## T-021: web_fire — a burning Web, 2d4 fire to everyone in it).
 const SOURCES: PackedStringArray = [
 	"fire_bolt", "ray_of_frost", "shocking_grasp", "magic_missile", "scorching_ray", "burning",
 	"thunderwave", "burning_hands", "chromatic_orb", "ice_knife",
-	"fireball", "lightning_bolt", "ice_storm", "vitriolic_sphere", "synergy", "item_wand", "other",
+	"fireball", "lightning_bolt", "ice_storm", "vitriolic_sphere", "web_fire", "synergy", "item_wand", "other",
 ]
 const OTHER: String = "other"
 ## Enemy ids whose damage is kept apart: log name → enemy id.

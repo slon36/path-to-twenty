@@ -1,5 +1,5 @@
 # Conventions — соглашения по коду Godot
-_Версия: 2.7 · обновлено: 2026-11-05 · основание: D-001, D-003, D-023, D-040, D-041 · правки по отчётам T-001…T-020_
+_Версия: 2.8 · обновлено: 2026-11-07 · основание: D-001, D-003, D-023, D-040, D-041 · правки по отчётам T-001…T-021_
 
 > Как устроен проект, чтобы любой файл находился за секунду, а Claude Code писал единообразно.
 > Значения с пометкой «стартовое» — проверим в прототипе и поправим.
@@ -18,7 +18,9 @@ game/                  ← всё игровое, по фичам: сцена и
                          cast_die.gd (кубик над героем), fade_ring.gd (волна), fireball_shot.gd, projectile.tscn,
                          fire_cone.gd (конус Огненных ладоней, T-018; выключены D-041),
                          grease_pool.gd (лужа Скольжения), orb_dice.gd (кубики d8 Цветного шара),
-                         ice_storm_ground.gd (град и лёд Ледяной бури) — T-019
+                         ice_storm_ground.gd (град и лёд Ледяной бури) — T-019;
+                         web_pool.gd (Паутина), status_word.gd (слово над врагом: иммунитет, опутан,
+                         парализован) — T-021
   items/                 магические предметы (T-016, D-039; выключены D-040 — см. «Выключенные предметы»): hero_items.gd (узел героя Items: предметы,
                          заряды, кнопка 4), item_chest.gd (сундук огра и опознание),
                          lightning_bolt_line.gd (молния палочки), item_ash.gd (пепел)
@@ -38,7 +40,7 @@ game/                  ← всё игровое, по фичам: сцена и
                          tempo.gd (Tempo: режим темпа F7 и формулы рычагов, T-020)
 data/                  ← таблицы контента и перевод
   translations.csv
-  spells.csv, enemies.csv  (этап 2–4, формат — docs/templates.md)
+  spells.csv, enemies.csv  (этап 2–4, формат — docs/templates.md; T-021: enemies.csv + creature_type)
   dm_rolls.csv, subclasses.csv  (Бросок Мастера; подклассы, T-013)
   items.csv              (магические предметы, T-016; формат — templates.md «Магический предмет»)
   tempo.csv              (режимы темпа F7, T-020: id, swarm_interval_s, slot1_recharge_s, magnet_px, xp_level2)
@@ -96,7 +98,7 @@ docs/                  ← документы дизайна (главная к�
   |---|---|---|
   | `cast_1`, `cast_2`, `cast_3` | 1, 2, 3 | рядом с WASD, стандарт жанра |
   | `use_item` | 4 | **выключено (D-040, T-018)**: клавиша свободна, подсказки «4 — предмет» нет. Было (T-016): Палочка молний — линия молнии, пауза 1 с |
-  | выбор заклинания кнопки | 1–4 или мышь; ← / → — стихия шара | экран карточек (T-018, D-040; T-019, D-041): в начале забега — кнопка 1 (1 — Chromatic Orb, 2 — Ice Knife, 3 — Grease; на карточке шара 4 значка стихий, мышь или ← / →), на 5 ур. — кнопка 3 (1 — Fireball, 2 — Lightning Bolt, 3 — Ice Storm, 4 — Vitriolic Sphere; клавиша 4 = действие `use_item`, свободное при выключенных предметах), после подкласса и до карточек уровня |
+  | выбор заклинания кнопки | 1–4 или мышь; ← / → — стихия шара | экран карточек (T-018, D-040; T-019, D-041): в начале забега — кнопка 1 (1 — Chromatic Orb, 2 — Ice Knife, 3 — Grease; на карточке шара 4 значка стихий, мышь или ← / →), на 3 ур. — кнопка 2 (T-021: 1 — Misty Step, 2 — Web, 3 — Hold Person), на 5 ур. — кнопка 3 (1 — Fireball, 2 — Lightning Bolt, 3 — Ice Storm, 4 — Vitriolic Sphere; клавиша 4 = действие `use_item`, свободное при выключенных предметах), после подкласса и до карточек уровня |
   | выбор предмета из сундука (выключено, D-040) | 1, 2 или мышь | на экране опознания после кубика: 1 — палочка, 2 — посох; на натуральной 20 любая карточка берёт оба (T-016) |
   | `pause` | Esc | привычно |
   | `play_again` | R, Enter | «ещё раз» после смерти (T-003) |
@@ -163,7 +165,7 @@ docs/                  ← документы дизайна (главная к�
   `_do_skip := true, _skip_reason := "D-040"`); при включении предметов аргументы убрать.
 
 ## 7b. Книга заклинаний (T-018, D-040)
-- Варианты кнопок — `ManualCaster.BUTTON_OPTIONS` (кнопка 1: thunderwave, burning_hands; кнопка 2: misty_step;
+- Варианты кнопок — `ManualCaster.BUTTON_OPTIONS` (кнопка 1: thunderwave, burning_hands; кнопка 2: misty_step (T-021: + web, hold_person);
   кнопка 3: fireball, lightning_bolt), круг кнопки — `BUTTON_CIRCLES`. Заклинания героя — `ManualCaster.button_spells`;
   до выбора на кнопке первый вариант (`BUTTON_SPELLS`). Выбор — `choose_spell(button, id)`, один раз: прежний
   вариант забывается в `SpellCaster.forget_manual` (выбор идёт до карточек своего уровня, улучшений у него нет).
@@ -174,7 +176,7 @@ docs/                  ← документы дизайна (главная к�
   (награда с `"tr_args": true` переводит аргументы в `CardText.reward_line`).
 - Огненные ладони: конус `radius_px` (112) по направлению движения, стоя — к ближайшему по краю врагу; полуугол
   из правила SRD (ширина = расстояние, `cone_width_ratio=1` → atan(½)); попадание — круг врага касается конуса.
-  Молния: линия `line_length_px × line_width_px` через ближайшего по краю врага (линия палочки:
+  Молния: линия `line_length_px × line_width_px` (T-021: 750 × 114) через ближайшего по краю врага (линия палочки:
   `HeroItems.line_end`, `HeroItems.enemies_on_line_in`); нет врага в 750 px — каста нет, ячейка цела.
   Оба — касты: кубик каста, крит Судьбы, +2 Разрушения, карточки «+1 кубик».
 
@@ -220,6 +222,38 @@ docs/                  ← документы дизайна (главная к�
   12 / 15 = 0,8): «сейчас» 12 с, «быстрее» 8 с, «очень быстро» 5,6 с.
 - Лимит 150 живых остаётся; поток, упёршийся в него, — сигнал `Spawner.cap_hit`.
 - Тексты: `UI_TEMPO_CHANGED` («Темп: %s»), `UI_TEMPO_NOW / _FAST / _VERY_FAST` (`Tempo.name_key`), подсказка `UI_HINT_TEMPO`.
+
+## 7e. Книга заклинаний, часть 3: кнопка 2 (T-021, D-040, D-041, prototype.md §4b)
+- `BUTTON_OPTIONS[1]` = misty_step, web, hold_person; выбор на 3 уровне — после подкласса, до карточек
+  (`next_choice_button(3)`); до выбора на кнопке «?» (внутри — Misty Step). Карточки: `SPELL_<ID>_ROLE`
+  (добавлен и `SPELL_MISTY_STEP_ROLE`).
+- Спасброски врагов — `Enemy.save_against(ability, dc)` → `{"save", "saved"}`: Restrained — DEX с помехой
+  (`mini(d20, d20)`), Paralyzed — STR и DEX провал без броска (save 0). Через него идут Fireball, `_save_for_half`
+  (Молния, Кинжал, Буря, Сфера, Ладони), Скольжение, Паутина, Удержание; Thunderwave (CON, выключена) — как была.
+  Броски не сдвигаются, пока никто не опутан: у свободного врага — тот же один d20.
+- Условия в `Enemy`: `apply_restrained(с)` / `clear_restrained()` / `is_restrained()`; `apply_paralyzed(с, dc,
+  каждые с)` / `end_paralysis(saved)` / `is_paralyzed()`, сигнал `paralysis_ended`. Обе — `current_speed() = 0`.
+  Опутанный стоит, но атакует (касание; лучник стреляет — `GoblinArcher.hold`); парализованный стоит, не атакует,
+  его часы (лук, рывок огра) ждут, как при Shocked. Вид: опутан — серые нити поверх; парализован — бледное тело
+  и светло-фиолетовый контур.
+- Огонь: `Enemy.take_damage(..., source, damage_type = "")` — тип из аргумента, иначе `FIRE_SOURCES` (burning,
+  synergy, web_fire) или колонка damage_type заклинания-источника. Цветной шар передаёт стихию (`orb_element`),
+  `_save_for_half` — `_look_type`. Огненный удар вызывает группу `Enemy.FIRE_GROUP` (`on_fire_hit(центр, радиус)`):
+  паутина, которую касается круг врага, загорается. Огненный — и Палящий луч (колонка fire), не только список задания.
+- Паутина — `WebPool` (как `GreasePool`): `web_size()` 150, центр — среднее 5 ближайших по краю (`web_center`, без
+  предела расстояния); при входе и раз в `save_every_s` DEX у свободных; провал — Restrained до конца паутины.
+  Загорелась (`ignite`) — новых спасбросков нет, опутанные держатся `burn_s` (1 с), затем `burn_dice` (2d4, один бросок
+  на всех, без бонуса Разрушения и кубика каста) огнём всем внутри с источником `web_fire`, Restrained снят, паутина
+  исчезает (`finished(web, burned, restrained)`). Огонь самой паутины может поджечь соседнюю.
+- Удержание: цель — `hold_target`: ближайший по краю гуманоид (`creature_type` = humanoid) в `range_px` 400, ещё не
+  парализованный; нет — `NO_TARGET`, ячейка цела, над ближайшим врагом `StatusWord` «иммунитет» (`UI_STATUS_IMMUNE`;
+  не показывается, если гуманоид в 400 px есть, но уже парализован). Без кубика каста. Провал WIS — Paralyzed
+  `paralyzed_s` 6 с, повторный WIS раз в `resave_every_s` 2 с (успех — снят).
+- Электрошок по парализованному (`Enemy.takes_auto_crit()`): всегда крит — `damage.roll(true)` без броска d20, жёлтое
+  число (`DamageNumber.crit_color`).
+- Слова над врагом — `ManualCaster.show_word(enemy, key)` (`StatusWord`, перевод в момент рисования): «опутан»
+  при каждом провале в паутине, «парализован» при провале Удержания, «иммунитет».
+- Звуки — без новых файлов: Паутина — `grease`, загорание — `burning_hands`, Удержание — `teleport`.
 
 ## 8. Производительность толпы (этап 2)
 - До ~150 врагов — обычные узлы.
@@ -268,6 +302,14 @@ docs/                  ← документы дизайна (главная к�
     в зоне (`Main.bot_zone_min_hits`); Chromatic Orb, Ice Knife, Fireball, Vitriolic Sphere — по готовности
     (есть цель). T-020: Lightning Bolt — 3+ на линии самого густого направления; Grease — 3+ врага в 150 px
     от героя (`Main.bot_grease_min_near`, `bot_grease_near_px`); Ice Storm — по-прежнему 5+ в зоне.
+  - `--key2=misty_step|web|hold_person` (T-021) — кнопка 2 на 3 ур. (без флага — misty_step); в `BOT start` — `key2=…`.
+    С --auto-cast: Web — когда в квадрате, который она накроет, 3+ врага (`Main.bot_web_min_hits`); Hold Person —
+    когда есть цель (`hold_target`); Misty Step бот по-прежнему не жмёт. Строки журнала:
+    ```
+    BOT web restrained N burned|expired at T s     — паутина исчезла: N — сколько врагов она опутала; сгорела или истекла
+    BOT hold target <enemy_id> result paralyzed|saved|immune at T s
+    ```
+    tools/bot_summary.py сворачивает их в раздел «-- button 2 --» (по зерну: паутины, сгоревшие, опутанные; удержания по итогам).
   - `--key1=chromatic_orb|ice_knife|grease`, `--key3=fireball|lightning_bolt|ice_storm|vitriolic_sphere`
     (T-018, T-019) — какое заклинание бот берёт на экране выбора кнопки 1 (в начале забега) и кнопки 3 (5 ур.);
     без флага — первый вариант. `--orb-element=fire|cold|lightning|acid` (T-019) — стихия шара, без флага fire.
@@ -295,7 +337,7 @@ docs/                  ← документы дизайна (главная к�
   ```
   Источники по порядку: fire_bolt, ray_of_frost, shocking_grasp, magic_missile, scorching_ray, burning,
   thunderwave, burning_hands, chromatic_orb, ice_knife (T-019), fireball, lightning_bolt (T-018), ice_storm,
-  vitriolic_sphere (T-019), synergy, item_wand (Палочка молний, T-016), other (удар без источника). Считается здоровье, которое удар
+  vitriolic_sphere (T-019), web_fire (горящая Паутина, T-021), synergy, item_wand (Палочка молний, T-016), other (удар без источника). Считается здоровье, которое удар
   действительно снял (без перебора на добивании; удар в щит босса — 0), поэтому сумма источников = total.
   Источник передаёт `Enemy.take_damage(amount, is_crit, style, source)` (id заклинания, `burning`,
   `synergy`), счёт — по сигналу `Enemy.damage_dealt`. Секунды для dps — от начала забега (после --start-at).

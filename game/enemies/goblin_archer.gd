@@ -60,6 +60,12 @@ func move(delta: float) -> void:
 	queue_redraw()
 
 
+## Restrained (T-021, Web): stands, but still draws the bow and shoots (SRD: a Restrained creature attacks).
+func hold(delta: float) -> void:
+	advance_attack(delta)
+	queue_redraw()
+
+
 ## Velocity that keeps keep_distance: to the hero when farther, away when nearer, else 0.
 func keep_distance_velocity() -> Vector2:
 	var to_hero: Vector2 = target.global_position - global_position

@@ -71,6 +71,7 @@ func test_several_levels_are_chosen_in_turn() -> void:
 	# T-013: the subclass choice of level 3 comes before its cards.
 	assert_bool(hud.subclass_panel.is_open()).is_true()
 	hud.subclass_panel.choose(0)  # Ruin
+	hud.spell_choice_panel.choose(0)  # T-021: button 2 of level 3 — Misty Step
 	assert_str(hud.level_up_panel._title_label.text).is_equal(tr("UI_LEVEL_UP_TITLE") % 3)
 	assert_str(hud.level_up_panel.reward_text()).contains("Ruin")
 	hud.level_up_panel.choose(0)
@@ -88,7 +89,9 @@ func test_reward_plaque_in_russian() -> void:
 	player.add_xp(50)
 	hud.level_up_panel.choose(0)
 	hud.subclass_panel.choose(0)  # Ruin (T-013)
-	assert_str(hud.level_up_panel.reward_text()).is_equal("Получено: подкласс Разрушение (+2 к урону огнём и молнией)")
+	hud.spell_choice_panel.choose(0)  # T-021: button 2 — Misty Step
+	assert_str(hud.level_up_panel.reward_text()).starts_with("Получено: подкласс Разрушение (+2 к урону огнём и молнией)")
+	assert_str(hud.level_up_panel.reward_text()).contains("Туманный шаг")
 	hud.level_up_panel.choose(0)
 	assert_str(hud.level_up_panel.reward_text()).is_equal("Получено: Интеллект +2, Сл заклинаний 14")
 

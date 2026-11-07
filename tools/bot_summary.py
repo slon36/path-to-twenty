@@ -14,6 +14,9 @@ hp_lost, leaps = [], []
 # T-020: "BOT tempo kills per min X casts per min Y longest quiet Z s" (one per run) -> means;
 # "BOT cap hit at T s" (at most one in 10 s) -> count and first time per seed; "BOT start ... tempo=ID".
 tempo, caps, modes = {"kills": [], "casts": [], "quiet": []}, [], set()
+# T-021: "BOT web restrained N burned|expired at T s" and "BOT hold target ID result R at T s" (many per run)
+# -> one line per seed under "-- button 2 --": webs, burned, restrained; holds by result.
+button2 = []
 for s in seeds:
     try:
         text = open(os.path.join(reports, f"bot_{label}_seed{s}.log"), encoding="utf-8").read()
@@ -24,7 +27,7 @@ for s in seeds:
         levels.setdefault(int(lvl), {"t": [], "target": int(target)})["t"].append(float(t))
     ends += [f"seed {s}: " + l[4:] for l in re.findall(r"^BOT end.*$", text, re.M)]
     other += [f"seed {s}: " + l[4:] for l in re.findall(
-        r"^BOT (?!level|start|end|dm roll|damage |item wand bolt |item regain |hp lost |orb leap |tempo kills |cap hit ).*$",
+        r"^BOT (?!level|start|end|dm roll|damage |item wand bolt |item regain |hp lost |orb leap |tempo kills |cap hit |web restrained |hold target ).*$",
         text, re.M)]
     modes.update(re.findall(r"^BOT start .*tempo=(\w+)", text, re.M))
     for k, c, q in re.findall(r"^BOT tempo kills per min ([\d.]+) casts per min ([\d.]+) longest quiet ([\d.]+) s", text, re.M):
@@ -37,6 +40,14 @@ for s in seeds:
         mean_hits = statistics.mean(hits) if hits else 0
         items.append(f"seed {s}: wand bolts {len(hits)}, hits {sum(hits)} (mean {mean_hits:.1f}), "
                      f"charges regained {regained}")
+    webs = re.findall(r"^BOT web restrained (\d+) (burned|expired) at", text, re.M)
+    holds = re.findall(r"^BOT hold target (\w+) result (\w+) at", text, re.M)
+    if webs or holds:
+        held = [int(n) for n, _ in webs]
+        results = {r: sum(1 for _, x in holds if x == r) for r in ("paralyzed", "saved", "immune")}
+        button2.append(f"seed {s}: webs {len(webs)} (burned {sum(1 for _, e in webs if e == 'burned')}), "
+                       f"restrained {sum(held)} (mean {statistics.mean(held) if held else 0:.1f}) | holds {len(holds)}: "
+                       + ", ".join(f"{r} {n}" for r, n in results.items()))
     hp_lost += [int(x) for x in re.findall(r"^BOT hp lost total (\d+)", text, re.M)]
     leaps.append(len(re.findall(r"^BOT orb leap ", text, re.M)))
     for total, dps in re.findall(r"^BOT damage total (\d+) dps ([\d.]+)", text, re.M):
@@ -60,6 +71,7 @@ if damage:
     for key in ["total", "dps"] + sorted(k for k in damage if k.startswith("vs ")):
         if key in damage: print(f"{key:15} | {statistics.mean(damage[key]):9.1f}")
 if items: print("-- items --"); print("\n".join(items))
+if button2: print("-- button 2 --"); print("\n".join(button2))
 if hp_lost: print(f"hp lost (mean over {len(hp_lost)} seeds) | {statistics.mean(hp_lost):.1f} | min-max {min(hp_lost)}-{max(hp_lost)}")
 if any(leaps): print(f"orb leaps per seed | {' '.join(map(str, leaps))} | mean {statistics.mean(leaps):.1f}")
 if tempo["kills"]:

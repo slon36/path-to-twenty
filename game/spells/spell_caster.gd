@@ -21,6 +21,7 @@ extends Node2D
 ## The cantrip scaling on level 5 (+1 die) is not touched.
 ## T-013 (D-034): the type bonus (Ruin) is for direct hits only — an aura (Shocking Grasp) does not
 ## get it; Burning ticks never had it (Enemy burns for burning_dps).
+## T-021: the Shocking Grasp aura on a Paralyzed enemy (Hold Person) always crits (SRD: dice ×2).
 
 signal spell_cast(spell_id: String)
 
@@ -246,7 +247,9 @@ func pulse(id: String) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
 	var ends: Array[Vector2] = []
 	for enemy: Enemy in Enemy.in_radius(get_tree(), global_position, radius):
-		var hit: Dictionary = damage.roll_hit(true)
+		# T-021 (SRD Paralyzed): a hit within reach on a Paralyzed enemy is a crit — dice ×2, yellow number.
+		var hit: Dictionary = {"amount": damage.roll(true), "is_crit": true} if enemy.takes_auto_crit() \
+			else damage.roll_hit(true)
 		result.append({"enemy": enemy, "amount": hit["amount"], "is_crit": hit["is_crit"]})
 		ends.append(enemy.global_position)
 		enemy.apply_shocked(shocked_seconds)

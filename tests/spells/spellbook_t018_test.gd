@@ -106,6 +106,7 @@ func test_choice_screen_on_level_5() -> void:
 	player.add_xp(player.experience.thresholds[3])  # levels 2, 3, 4, 5
 	hud.level_up_panel.choose(0)  # level 2
 	hud.subclass_panel.choose(0)  # level 3: Ruin
+	hud.spell_choice_panel.choose(0)  # level 3: button 2 (T-021)
 	hud.level_up_panel.choose(0)  # level 3
 	assert_bool(hud.spell_choice_panel.is_open()).is_false()
 	hud.level_up_panel.choose(0)  # level 4
@@ -127,12 +128,12 @@ func test_choice_screen_on_level_5() -> void:
 	assert_bool(get_tree().paused).is_false()
 
 
-# Button 2 (level 3) has one option for now: no choice screen (T-019 adds it).
-func test_button_2_has_no_choice() -> void:
+# Button 2 (level 3): T-018 had one option; T-021 gives it a choice (Misty Step / Web / Hold Person).
+func test_button_2_has_a_choice_from_t021() -> void:
 	var player: Player = _player(3)
-	assert_bool(player.manual_caster.needs_choice(1)).is_false()
-	assert_str(player.manual_caster.spell_of(1)).is_equal("misty_step")
-	assert_int(player.manual_caster.next_choice_button()).is_equal(0)  # button 1 still waits
+	assert_bool(player.manual_caster.needs_choice(1)).is_true()
+	assert_str(player.manual_caster.spell_of(1)).is_equal("misty_step")  # until the choice
+	assert_int(player.manual_caster.next_choice_button()).is_equal(0)  # button 1 still waits first
 
 
 # --- Burning Hands ----------------------------------------------------------------------------
@@ -211,7 +212,7 @@ func test_lightning_bolt_data_from_srd() -> void:
 	assert_str(row["area"]).is_equal("line")
 	assert_str(row["save"]).is_equal("DEX")
 	assert_str(row["circle"]).is_equal("3")
-	assert_vector(ManualCaster.bolt_size()).is_equal(Vector2(750.0, 76.0))  # T-019 (D-041): 100 × 10 ft
+	assert_vector(ManualCaster.bolt_size()).is_equal(Vector2(750.0, 114.0))  # T-021: 100 × 15 ft
 
 
 # The line goes from the hero through the nearest enemy by edge and hits every circle on it.
